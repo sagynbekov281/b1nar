@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './api'
 import { components } from './engine/registry'
 import type { Project, Page } from './engine/config'
 
@@ -9,7 +10,7 @@ export default function Collab({ p, page }: { p: Project; page: Page }) {
   const [data, setData] = useState<Data>({ here: [], notes: [] })
   const [open, setOpen] = useState(false), [block, setBlock] = useState(''), [text, setText] = useState('')
   const call = async (body: object = {}) => {
-    const r = await fetch('/api/social/project', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` }, body: JSON.stringify({ project: p.id, name: p.name, ...body }) })
+    const r = await fetch(apiUrl('/social/project'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` }, body: JSON.stringify({ project: p.id, name: p.name, ...body }) })
     if (r.ok) setData(await r.json())
     else if (open) window.alert('Нужен аккаунт с никнеймом (кнопка «Чаты»)')
   }

@@ -119,6 +119,19 @@ const need = level => async (req, res, next) => {
 }
 const limiter = max => { const hits = new Map(); return (req, res, next) => { const now = Date.now(), a = (hits.get(req.ip) || []).filter(t => now - t < 60000); if (a.length >= max) return res.status(429).json({ error: 'Too many requests, try again in a minute' }); a.push(now); hits.set(req.ip, a); next() } }
 const app = express()
+const allowedOrigins = new Set((process.env.CORS_ORIGIN || '').split(',').map(origin => origin.trim()).filter(Boolean))
+app.use((req, res, next) => {
+  const origin = req.get('Origin')
+  if (!origin || !allowedOrigins.has(origin)) return next()
+  res.set({
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    Vary: 'Origin'
+  })
+  if (req.method === 'OPTIONS') return res.sendStatus(204)
+  next()
+})
 app.use(express.json({ limit: '15mb' }))
 app.use(['/api/login', '/api/register', '/api/guest'], limiter(20))
 app.get('/api/health', (_req, res) => res.json({ ok: true, storage: store.name }))
@@ -240,7 +253,54 @@ app.post('/api/translate', auth, limiter(60), async (req, res) => {
   res.json({ texts: out })
 })
 
-const dist = new URL('../dist/', import.meta.url)
-if (fs.existsSync(dist)) app.use(express.static(dist.pathname.replace(/^\/([A-Za-z]:)/, '$1')))
-app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ error: 'Server error' }) })
-export const server = app.listen(PORT, process.env.VWB_HOST || undefined, () => console.log(`API on http://${process.env.VWB_HOST || 'localhost'}:${server.address().port}`))
+
+// ---- Frontend production build ----
+
+const distDir = fileURLToPath(
+  new URL('../dist/', import.meta.url)
+)
+
+if (!fs.existsSync(distDir)) {
+  console.error('Frontend build not found:', distDir)
+} else {
+  const indexFile = path.join(distDir, 'index.html')
+
+  if (!fs.existsSync(indexFile)) {
+    console.error('Frontend index.html not found:', indexFile)
+  } else {
+    app.use(express.static(distDir))
+
+    // React Router / SPA fallback
+    app.get('*', (req, res, next) => {
+      if (
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/s/')
+      ) {
+        return next()
+      }
+
+      res.sendFile(indexFile)
+    })
+  }
+}
+
+// ---- Error handler ----
+
+app.use((err, _req, res, _next) => {
+  console.error(err)
+  res.status(500).json({
+    error: 'Server error'
+  })
+})
+
+// ---- Start server ----
+
+export const server = app.listen(
+  PORT,
+  process.env.VWB_HOST || undefined,
+  () => {
+    console.log(
+      `API on http://${process.env.VWB_HOST || 'localhost'}:${server.address().port}`
+    )
+  }
+)

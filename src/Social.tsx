@@ -1,4 +1,4 @@
-import { listProjects, saveProject } from './api'
+import { apiUrl, listProjects, saveProject } from './api'
 import { ProjectSchema, type Project } from './engine/config'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -12,7 +12,7 @@ type FormPrompt = { title: string; description?: string; fields: PromptField[]; 
 
 const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` })
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch('/api/social' + path, { method: body ? 'POST' : 'GET', headers: headers(), body: body ? JSON.stringify(body) : undefined })
+  const r = await fetch(apiUrl('/social' + path), { method: body ? 'POST' : 'GET', headers: headers(), body: body ? JSON.stringify(body) : undefined })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(d.error || 'Сервер не отвечает')
   return d as T
@@ -64,7 +64,7 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
     const listen = async () => {
       while (!stop.signal.aborted) {
         try {
-          const r = await fetch('/api/social/events', { headers: headers(), signal: stop.signal })
+          const r = await fetch(apiUrl('/social/events'), { headers: headers(), signal: stop.signal })
           if (r.ok && r.body) {
             void refresh(); void load(active.current)
             const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()

@@ -1,4 +1,6 @@
 import type { Project } from './engine/config'
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+export const apiUrl = (path: string) => `${API_BASE}/api${path}`
 let token = localStorage.getItem('vwb_token')
 const setToken = (value: string | null) => {
   token = value
@@ -10,7 +12,7 @@ export class ApiError extends Error {
   constructor(message: string, public status: number, public body: Record<string, unknown>) { super(message) }
 }
 async function call<T>(path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-  const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined })
+  const r = await fetch(apiUrl(path), { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) { if (r.status === 401 && token) setToken(null); throw new ApiError(d.error || 'Request failed', r.status, d) }
   return d as T
@@ -19,7 +21,7 @@ export type Session = { guest: boolean; email: string | null }
 export const getProfile = () => call<Session>('/profile')
 
 export async function startGuestSession() {
-  const r = await fetch('/api/guest', { method: 'POST' })
+  const r = await fetch(apiUrl('/guest'), { method: 'POST' })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new ApiError(d.error || 'Could not start a guest session', r.status, d)
   setToken(d.token)

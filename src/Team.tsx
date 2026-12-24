@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './api'
 
 type Task = { id: string; title: string; column: number; who: string; bug: boolean; nick: string }
 type Board = { tasks: Task[]; feed: { at: number; text: string }[] }
@@ -6,7 +7,7 @@ const COLUMNS = ['Сделать', 'В работе', 'Готово']
 const NEWS = ['Общая доска задач и лента изменений', 'Кнопка «Сообщить об ошибке»', 'Страницы ссылок и акции', 'Статус заказа и подарочные сертификаты']
 
 async function api(body?: unknown): Promise<Board> {
-  const r = await fetch('/api/social/board', { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` }, body: body ? JSON.stringify(body) : undefined })
+  const r = await fetch(apiUrl('/social/board'), { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` }, body: body ? JSON.stringify(body) : undefined })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(d.error || 'Сервер не отвечает')
   return d

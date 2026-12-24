@@ -7,25 +7,25 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm:server\" \"vite\"",
     "start": "npm run dev",
-    "server": "node server/index.js",
+    "server": "node --env-file-if-exists=.env server/index.js",
     "build": "tsc --noEmit && vite build",
     "desktop": "electron .",
     "desktop:dist": "npm run build && electron-builder --win nsis"
   },
-  "build": {
-    "appId": "com.vwb.studio",
-    "productName": "VWB Studio",
-    "directories": {
-      "output": "release"
-    },
-    "asar": false,
-    "files": [
-      "dist/**/*",
-      "server/index.js",
-      "server/social.js",
-      "desktop.cjs",
-      "package.json"
-    ],
+"build": {
+  "appId": "com.vwb.studio",
+  "productName": "VWB Studio",
+  "directories": {
+    "output": "release"
+  },
+  "asar": false,
+  "files": [
+    "dist/**/*",
+    "server/**/*",
+    "desktop.cjs",
+    "package.json",
+    "node_modules/**/*"
+  ],
     "win": {
       "target": "nsis",
       "signAndEditExecutable": false,
