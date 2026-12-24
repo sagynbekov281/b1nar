@@ -1,0 +1,16 @@
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: ["mongo-data:/data/db"]
+  # Optional machine translation for "Languages > Translate texts automatically".
+  # Start with:  docker compose --profile translate up -d
+  # then run the builder server with TRANSLATE_URL=http://localhost:5000/translate
+  libretranslate:
+    image: libretranslate/libretranslate
+    profiles: ["translate"]
+    ports: ["5000:5000"]
+    environment:
+      LT_LOAD_ONLY: en,ru,de,fr,es,it,pt,tr,uk,pl
+volumes:
+  mongo-data:

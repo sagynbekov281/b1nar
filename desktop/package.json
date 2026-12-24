@@ -1,0 +1,9 @@
+{
+  "name": "vwb-desktop",
+  "version": "1.0.0",
+  "description": "Window for the website builder",
+  "main": "main.cjs",
+  "scripts": { "start": "electron .", "exe": "electron-builder --win portable" },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "build": { "appId": "kg.vwb.desktop", "productName": "Конструктор сайтов", "files": ["main.cjs", "package.json"] }
+}

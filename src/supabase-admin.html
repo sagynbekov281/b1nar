@@ -1,0 +1,43 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Админка</title>
+<style>section img{width:70px;height:70px;object-fit:cover;vertical-align:middle;border-radius:8px}body{font-family:system-ui;max-width:860px;margin:30px auto;padding:0 16px}input,button{font:inherit;padding:8px;margin:3px}section{border-top:1px solid #ccc;padding:6px 0}</style>
+<div id="root"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(window.SUPABASE.url, window.SUPABASE.key), root = document.getElementById('root')
+const h = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids.flat()); return el }
+const field = (placeholder, value = '', type = 'text') => h('input', { placeholder, value: value ?? '', type })
+const check = r => { if (r.error) { alert(r.error.message); throw r.error } return r.data }
+const button = (label, fn) => h('button', { onclick: async () => { await fn(); await show() } }, label)
+const num = el => el.value === '' ? null : Number(el.value)
+
+function itemRow(item) {
+  const title = field('Название', item.title), price = field('Цена', item.price, 'number'), stock = field('Остаток', item.stock, 'number'), category = field('Категория', item.category), image = field('Ссылка на фото', item.image)
+  const body = () => ({ title: title.value, price: num(price) ?? 0, stock: num(stock), category: category.value, image: image.value })
+  const file = h('input', { type: 'file', accept: 'image/*' })
+  file.onchange = async () => { const f = file.files[0]; if (!f) return; const path = Date.now() + '.' + (f.type.split('/')[1] || 'jpg'); check(await db.storage.from('photos').upload(path, f)); image.value = db.storage.from('photos').getPublicUrl(path).data.publicUrl }
+  return h('section', {}, item.image ? h('img', { src: item.image }) : '', title, price, stock, category, image, file,
+    button(item.id ? 'Сохранить' : 'Добавить', async () => check(item.id ? await db.from('items').update(body()).eq('id', item.id) : await db.from('items').insert(body()))),
+    item.id ? button('Удалить', async () => { if (confirm('Удалить товар?')) check(await db.from('items').delete().eq('id', item.id)) }) : '')
+}
+
+async function show() {
+  const { data: { session } } = await db.auth.getSession()
+  if (!session) {
+    const email = field('Email', '', 'email'), password = field('Пароль', '', 'password')
+    return root.replaceChildren(h('h1', {}, 'Вход администратора'), email, password, button('Войти', async () => check(await db.auth.signInWithPassword({ email: email.value, password: password.value }))))
+  }
+  const [items, promos, orders, errors] = await Promise.all(['items', 'promos', 'orders', 'errors'].map(async t => check(await db.from(t).select('*').limit(500))))
+  const photos = check(await db.storage.from('photos').list()), requests = check(await db.from('requests').select('*').order('id', { ascending: false }).limit(200))
+  const code = field('Промокод'), percent = field('Скидка, %', '', 'number')
+  root.replaceChildren(button('Выйти', () => db.auth.signOut()),
+    h('h2', {}, 'Товары и остатки (пустой остаток значит без учёта)'), ...items.map(itemRow), itemRow({}),
+    h('h2', {}, 'Промокоды'), ...promos.map(p => h('section', {}, p.code + ' · ' + p.percent + '%', button('Удалить', async () => check(await db.from('promos').delete().eq('code', p.code))))), code, percent,
+    button('Добавить', async () => check(await db.from('promos').insert({ code: code.value.trim().toUpperCase(), percent: num(percent) }))),
+    h('h2', {}, 'Заявки'), ...orders.map(o => h('section', {}, '№' + o.id + ' · ' + o.total + ' сом · ' + o.phone + ' · ' + o.note + ' · ' + o.status)),
+    h('h2', {}, 'Заявки с сайта'), ...requests.map(r => h('section', {}, r.created_at.slice(0, 16) + ' · ' + Object.values(r.data).join(' · '))),
+    h('h2', {}, 'Медиатека'), h('section', {}, photos.map(ph => { const src = db.storage.from('photos').getPublicUrl(ph.name).data.publicUrl; return h('span', {}, h('img', { src }), h('button', { onclick: async () => { await navigator.clipboard.writeText(src); alert('Ссылка скопирована') } }, 'Ссылка'), button('✕', async () => { if (confirm('Удалить фото?')) check(await db.storage.from('photos').remove([ph.name])) })) })),
+    h('h2', {}, 'Журнал ошибок'), ...errors.map(e => h('section', {}, e.created_at.slice(0, 16) + ' · ' + e.source + ' · ' + e.message)))
+}
+show()
+</script></html>
