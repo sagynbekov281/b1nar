@@ -103,6 +103,7 @@ export default function App() {
   const [entries, setEntries] = useState<Entry[]>([])
   const [current, setCurrent] = useState<Entry | null>(null)
   const [error, setError] = useState('')
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [promptDialog, setPromptDialog] = useState<PromptRequest | null>(null)
   const loadSession = () => ensureSession().then(setSession).catch(e => setSessionError(errorMessage(e)))
   useEffect(() => { void loadSession() }, [])
@@ -119,6 +120,20 @@ export default function App() {
     window.addEventListener('vwb-chat', openChat)
     return () => window.removeEventListener('vwb-chat', openChat)
   }, [])
+  const removeProject = async (project: Project) => {
+    if (!toTrash(project) && !window.confirm('В корзине нет места. Удалить проект навсегда?')) return
+    setDeletingId(project.id)
+    setError('')
+    try {
+      await deleteProject(project.id)
+      setEntries(current => current.filter(entry => entry.project.id !== project.id))
+      await refresh()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   if (!session) return <main className="max-w-sm mx-auto mt-32 grid gap-3">
     <h1 className="text-xl font-semibold"><span className="text-violet-400">▲</span> Конструктор сайтов</h1>
@@ -141,7 +156,7 @@ export default function App() {
   </div>
   if (demo) return <Demo onClose={() => setDemo(false)} />
   if (mobile !== null) return <Mobile initialName={mobile} onClose={() => setMobile(null)} />
-  if (view === 'wizard') return <Wizard onCancel={() => setView('dash')} onCreate={async p => { const { rev } = await saveProject(p, 0); setCurrent({ project: p, rev, role: 'owner' }); setView('editor') }} />
+  if (view === 'wizard') return <Wizard onCancel={() => setView('dash')} onMobile={name => setMobile(name)} onCreate={async p => { const { rev } = await saveProject(p, 0); setCurrent({ project: p, rev, role: 'owner' }); setView('editor') }} />
   if (view === 'editor' && current) return <Editor key={current.project.id} initial={current.project} rev={current.rev} role={current.role} onExit={() => setView('dash')} />
   const arranged = work.arrange(entries)
   return <div className="workspace-shell">
@@ -160,8 +175,11 @@ export default function App() {
           <div className="workspace-welcome-art" aria-hidden="true"><div className="workspace-art-orbit workspace-art-orbit-one" /><div className="workspace-art-orbit workspace-art-orbit-two" /><span>✳</span><i>VWB<br />STUDIO</i></div>
         </section>
         <div className="workspace-section-heading">
-          <div><span className="workspace-eyebrow">ВАШИ РАБОТЫ</span><h2>Недавние проекты <span>{arranged.length}</span></h2></div>
-          <div className="flex items-center gap-2"><Tools projects={entries.map(x => x.project)} refresh={() => void refresh()} /><button className="btn" onClick={() => setView('wizard')}>＋ Новый сайт</button></div>
+          <span className="workspace-eyebrow">ВАШИ РАБОТЫ</span>
+          <div className="workspace-section-row">
+            <h2>Недавние проекты <span>{arranged.length}</span></h2>
+            <div className="workspace-section-actions"><Tools projects={entries.map(x => x.project)} refresh={() => void refresh()} /><button className="btn" onClick={() => setView('wizard')}>＋ Новый проект</button></div>
+          </div>
         </div>
         <div className="workspace-controls"><WorkBar work={work} /><span className="workspace-sort-note">Сохранены в вашем аккаунте</span></div>
         {error && <p className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
@@ -171,8 +189,8 @@ export default function App() {
               {arranged.map(({ project: p, rev, role }) => (
                 <li key={p.id} className="workspace-project-card panel">
                   <span data-project={p.name} hidden />
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3"><span className="workspace-project-icon">{p.name.slice(0, 1).toUpperCase()}</span><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-zinc-100">{p.name}</h3><p className="mt-1 truncate text-xs text-zinc-500">{p.category}{role === 'editor' && <span className="ml-2 text-violet-300">· доступ открыт вам</span>}</p></div></div>
+                  <div className="workspace-project-heading flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3"><span className="workspace-project-icon">{p.name.slice(0, 1).toUpperCase()}</span><div className="workspace-project-title min-w-0"><h3 className="truncate text-sm font-semibold text-zinc-100">{p.name}</h3><p className="mt-1 truncate text-xs text-zinc-500">{p.category}{role === 'editor' && <span className="ml-2 text-violet-300">· доступ открыт вам</span>}</p></div></div>
                     <details className="relative"><summary className="workspace-more" aria-label="Дополнительные действия">•••</summary><div className="panel border rounded-xl p-2 absolute right-0 z-10 grid gap-1 w-60 shadow-xl"><button className="btn text-left" onClick={() => setMobile(p.name)}>Добавить приложение</button><button className="btn text-left" onClick={() => void downloadFull(p)}>Сайт + приложение с общей базой</button><button className="btn text-left" onClick={() => setView('wizard')}>Добавить ещё сайт</button><button className="btn text-left" onClick={() => setPromptDialog({ title: 'Копия для нового заказчика', description: 'Создайте отдельную версию проекта для нового клиента.', fields: [{ name: 'name', label: 'Название заказчика', placeholder: 'Например, Кофейня на углу', required: true }], onSubmit: async values => { const name = values.name.trim(); await saveProject({ ...applyInfo(p, name, { phone: '', email: '', address: '', whatsapp: false }), id: uid(), name }, 0); await refresh() } })}>Копия для нового заказчика</button></div></details>
                   </div>
                   <div className="workspace-project-stats"><span><b>{p.pages.length}</b> страниц</span><span><b>{p.pages.flatMap(g => g.blocks).length}</b> блоков</span><span className="workspace-status"><i /> Сохранён</span></div>
@@ -182,7 +200,7 @@ export default function App() {
                     <button className="btn" onClick={() => void saveProject({ ...p, id: uid(), name: p.name + ' copy' }, 0).then(() => refresh()).catch(e => setError(errorMessage(e)))} title="Создать копию">⧉</button>
                     <button className="btn" onClick={() => setPromptDialog({ title: 'Создать QR-код', description: 'Укажите адрес опубликованного сайта для QR-кода.', fields: [{ name: 'url', label: 'Адрес сайта', value: p.site.url || 'https://', type: 'url', placeholder: 'https://example.com', required: true }], onSubmit: values => downloadQr(values.url.trim(), p.name) })}>QR</button>
                     <button className="btn" onClick={() => downloadZip(p)}>ZIP</button>
-                    {role === 'owner' && <button className="btn workspace-delete" onClick={async () => { if (!toTrash(p) && !window.confirm('В корзине нет места. Удалить навсегда?')) return; await deleteProject(p.id); refresh() }}>Удалить</button>}
+                    {role === 'owner' && <button className="btn workspace-delete" disabled={deletingId !== null} onClick={() => void removeProject(p)}>{deletingId === p.id ? 'Удаляем…' : 'Удалить'}</button>}
                   </div>
                 </li>
               ))}

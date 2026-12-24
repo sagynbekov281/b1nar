@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { generateFiles } from './engine/generator'
-import { mobileApps, flutterFiles } from './mobile/apps'
+import { defaultMobileBlocks, mobileApps, flutterFiles } from './mobile/apps'
 import adminHtml from './supabase-admin.html?raw'
 import shopJs from './supabase-shop.js?raw'
 import type { Project } from './engine/config'
@@ -19,7 +19,7 @@ create policy "admin deletes photos" on storage.objects for delete using (bucket
 // One folder, separate parts: frontend, backend, admin, mobile, supabase
 export function fullFiles(p: Project): Record<string, string> {
   const app = mobileApps[0]
-  const mobile = flutterFiles(app, { name: p.name, accent: p.theme.accent, bg: p.theme.bg, grid: true, url: '', key: '' })
+  const mobile = flutterFiles(app, { name: p.name, accent: p.theme.accent, bg: p.theme.bg, grid: true, blocks: defaultMobileBlocks, phone: '', email: '', address: '', url: '', key: '' })
   const site = structuredClone(p)
   site.pages[0].blocks.splice(-1, 0, { id: 'sharedcatalog1', type: 'data', style: {}, props: { heading: 'Каталог', table: 'products' } })
   const generated = generateFiles(site)

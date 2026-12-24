@@ -1,10 +1,13 @@
 // Friends, direct and group chats, files, shared player. Stored in server/data/social.json
 import fs from 'node:fs'
+import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 
 export async function registerSocial(app, auth) {
   // With MONGO_URL everything is kept in MongoDB (survives redeploys), otherwise in a file
-  const dir = new URL('./data/', import.meta.url), file = new URL('social.json', dir)
+  const dir = process.env.VWB_DATA_DIR ? path.resolve(process.env.VWB_DATA_DIR) : fileURLToPath(new URL('./data/', import.meta.url))
+  const file = path.join(dir, 'social.json')
   let Blob = null
   if (process.env.MONGO_URL && process.env.STORAGE !== 'file') {
     const { default: mongoose } = await import('mongoose')

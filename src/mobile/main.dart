@@ -42,16 +42,20 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int tab = 0;
+  final pages = const [Catalog(), ProductCatalog(), CartPage(), ContactsPage(), Profile()];
+  final labels = const ['Главная', 'Каталог', 'Корзина', 'Контакты', 'Профиль'];
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text(appName)),
-        body: [const Catalog(), const CartPage(), const Profile()][tab],
+        appBar: AppBar(title: Text(tab == 2 ? cartTitle : labels[tab] == 'Главная' ? appName : labels[tab])),
+        body: IndexedStack(index: tab, children: pages),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
+            NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: 'Каталог'),
             NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), label: cartTitle),
+            NavigationDestination(icon: Icon(Icons.contact_phone_outlined), label: 'Контакты'),
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Профиль'),
           ],
         ),
@@ -72,6 +76,76 @@ class _CatalogState extends State<Catalog> {
   String search = '', category = 'Все';
   Future<List<Item>> load() async => await db.from('items').select().order('id');
 
+  List<Widget> section(String block, List<Item> shown, List<Item> all) {
+    switch (block) {
+      case 'hero':
+        return [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: const Color(accentColor), borderRadius: BorderRadius.circular(18)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('ДОБРО ПОЖАЛОВАТЬ', style: TextStyle(fontSize: 10, letterSpacing: 1.2)),
+              const SizedBox(height: 8),
+              Text(appName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              const Text('Выберите то, что вам нужно'),
+              const SizedBox(height: 12),
+              Text(actionTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+        ];
+      case 'search':
+        return [
+          TextField(decoration: const InputDecoration(hintText: 'Поиск…', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => search = v)),
+          const SizedBox(height: 12),
+        ];
+      case 'categories':
+        return [
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final c in {'Все', ...all.map((i) => '${i['category']}')})
+              ChoiceChip(label: Text(c), selected: c == category, onSelected: (_) => setState(() => category = c)),
+          ]),
+          const SizedBox(height: 12),
+        ];
+      case 'catalog':
+        if (gridLayout) {
+          return [GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 0.72, children: [for (final i in shown) card(i, 120)])];
+        }
+        return [for (final i in shown) card(i, 180)];
+      case 'promo':
+        return [
+          Card(
+            color: const Color(accentColor).withOpacity(0.14),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('СПЕЦИАЛЬНО ДЛЯ ВАС'),
+                SizedBox(height: 6),
+                Text('Выгодное предложение', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text('Сделайте первый заказ сегодня'),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ];
+      case 'contacts':
+        return [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.support_agent),
+              title: const Text('Связаться с нами'),
+              subtitle: Text(contactPhone.isEmpty ? noteLabel : contactPhone),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ];
+      default:
+        return [];
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Item>>(
         future: items,
@@ -87,14 +161,7 @@ class _CatalogState extends State<Catalog> {
               await next;
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              TextField(decoration: const InputDecoration(hintText: 'Поиск…', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (v) => setState(() => search = v)),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, children: [for (final c in {'Все', ...all.map((i) => '${i['category']}')}) ChoiceChip(label: Text(c), selected: c == category, onSelected: (_) => setState(() => category = c))]),
-              const SizedBox(height: 12),
-              if (gridLayout)
-                GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 0.72, children: [for (final i in shown) card(i, 120)])
-              else
-                for (final i in shown) card(i, 180),
+              for (final block in layoutBlocks) ...section(block, shown, all),
             ]),
           );
         },
@@ -149,6 +216,55 @@ class _CatalogState extends State<Catalog> {
       );
 }
 
+class ProductCatalog extends StatefulWidget {
+  const ProductCatalog({super.key});
+  @override
+  State<ProductCatalog> createState() => _ProductCatalogState();
+}
+
+class _ProductCatalogState extends State<ProductCatalog> {
+  late Future<List<Item>> items = db.from('items').select().order('id');
+  String search = '', category = 'Все';
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Item>>(
+        future: items,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(child: TextButton(onPressed: () => setState(() => items = db.from('items').select().order('id')), child: const Text('Не загрузилось. Повторить')));
+          }
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final all = snap.data!;
+          final shown = all.where((item) => (category == 'Все' || item['category'] == category) && '${item['title']}'.toLowerCase().contains(search.toLowerCase())).toList();
+          final cards = [for (final item in shown) Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Details(item))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                photo(item, gridLayout ? 120 : 180),
+                Padding(padding: const EdgeInsets.all(10), child: Text('${item['title']}\n${item['price']} сом', maxLines: 3, overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+          )];
+          return RefreshIndicator(
+            onRefresh: () async {
+              final next = db.from('items').select().order('id');
+              setState(() => items = next);
+              await next;
+            },
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              TextField(decoration: const InputDecoration(hintText: 'Поиск в каталоге…', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (value) => setState(() => search = value)),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, children: [for (final value in {'Все', ...all.map((item) => '${item['category']}' )}) ChoiceChip(label: Text(value), selected: value == category, onSelected: (_) => setState(() => category = value))]),
+              const SizedBox(height: 12),
+              if (gridLayout) GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 0.72, children: cards) else ...cards,
+              if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Ничего не найдено'))),
+            ]),
+          );
+        },
+      );
+}
+
 class Details extends StatelessWidget {
   const Details(this.item, {super.key});
   final Item item;
@@ -175,6 +291,18 @@ class Details extends StatelessWidget {
           ),
         ]),
       );
+}
+
+class ContactsPage extends StatelessWidget {
+  const ContactsPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        if (contactPhone.isNotEmpty) Card(child: ListTile(leading: const Icon(Icons.phone_outlined), title: const Text('Телефон'), subtitle: SelectableText(contactPhone))),
+        if (contactEmail.isNotEmpty) Card(child: ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: SelectableText(contactEmail))),
+        if (contactAddress.isNotEmpty) Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('Адрес'), subtitle: SelectableText(contactAddress))),
+        if (contactPhone.isEmpty && contactEmail.isEmpty && contactAddress.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Контактные данные пока не добавлены'))),
+      ]);
 }
 
 class CartPage extends StatefulWidget {

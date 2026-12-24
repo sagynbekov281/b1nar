@@ -2,6 +2,8 @@ import { registerSocial } from './social.js'
 import 'express-async-errors'
 import express from 'express'
 import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import jwt from 'jsonwebtoken'
 import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
@@ -9,7 +11,7 @@ import { scryptSync, randomBytes, timingSafeEqual, randomUUID } from 'crypto'
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) throw new Error('JWT_SECRET is required in production')
 const SECRET = process.env.JWT_SECRET || 'dev-secret-change-me'
-const PORT = process.env.PORT || 3001
+const PORT = process.env.PORT === undefined ? 3001 : Number(process.env.PORT)
 const KEEP = 20
 
 // ---- Storage: MongoDB when reachable, otherwise a local JSON file ----
@@ -48,10 +50,11 @@ async function mongoStore(url) {
 }
 
 function fileStore() {
-  const dir = new URL('./data/', import.meta.url), file = new URL('./data/db.json', import.meta.url)
+  const dir = process.env.VWB_DATA_DIR ? path.resolve(process.env.VWB_DATA_DIR) : fileURLToPath(new URL('./data/', import.meta.url))
+  const file = path.join(dir, 'db.json')
   fs.mkdirSync(dir, { recursive: true })
   const load = () => { const db = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}; return Object.assign({ users: [], projects: {}, pubs: {}, subs: [], vers: {} }, db) }
-  const save = db => { const tmp = new URL('./data/db.tmp', import.meta.url); fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, file) }
+  const save = db => { const tmp = path.join(dir, 'db.tmp'); fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, file) }
   return {
     name: 'local file (server/data/db.json)',
     findUser: async email => load().users.find(u => u.email === email) ?? null,
@@ -240,4 +243,4 @@ app.post('/api/translate', auth, limiter(60), async (req, res) => {
 const dist = new URL('../dist/', import.meta.url)
 if (fs.existsSync(dist)) app.use(express.static(dist.pathname.replace(/^\/([A-Za-z]:)/, '$1')))
 app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ error: 'Server error' }) })
-app.listen(PORT, () => console.log(`API on http://localhost:${PORT}`))
+export const server = app.listen(PORT, process.env.VWB_HOST || undefined, () => console.log(`API on http://${process.env.VWB_HOST || 'localhost'}:${server.address().port}`))

@@ -3,12 +3,40 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "main": "desktop.cjs",
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm:server\" \"vite\"",
     "start": "npm run dev",
     "server": "node server/index.js",
     "build": "tsc --noEmit && vite build",
-    "desktop": "npx -y electron@33.2.1 desktop.cjs"
+    "desktop": "electron .",
+    "desktop:dist": "npm run build && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.vwb.studio",
+    "productName": "VWB Studio",
+    "directories": {
+      "output": "release"
+    },
+    "asar": false,
+    "files": [
+      "dist/**/*",
+      "server/index.js",
+      "server/social.js",
+      "desktop.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false,
+      "artifactName": "VWB-Studio-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",
@@ -35,6 +63,8 @@
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
     "concurrently": "^8.2.2",
+    "electron": "33.2.1",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.4.5",
     "vite": "^5.3.1"
   }

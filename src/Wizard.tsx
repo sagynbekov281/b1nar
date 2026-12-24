@@ -10,7 +10,8 @@ const CATS: Record<string, string> = { Travel: 'Туризм', Restaurant: 'Ре
 const FEATS: Record<string, string> = { contact: 'Форма связи на главной', testimonials: 'Отзывы', stats: 'Цифры и факты', faq: 'Вопросы и ответы', animations: 'Анимация при прокрутке' }
 const STEPS = ['Бизнес', 'Дизайн', 'Функции']
 
-export default function Wizard({ onCreate, onCancel }: { onCreate: (p: Project) => void | Promise<void>; onCancel: () => void }) {
+export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p: Project) => void | Promise<void>; onCancel: () => void; onMobile: (name: string) => void }) {
+  const [type, setType] = useState<'choose' | 'site'>('choose')
   const [step, setStep] = useState(0)
   const [name, setName] = useState('Мой сайт')
   const [cat, setCat] = useState(categories[0])
@@ -40,6 +41,33 @@ export default function Wizard({ onCreate, onCancel }: { onCreate: (p: Project) 
     catch (e) { setErr(e instanceof TypeError ? 'Сервер не запущен. Запустите его командой: npm run server' : (e as Error).message); setBusy(false) }
   }
   const chip = (on: boolean) => on ? 'btn-primary' : 'btn'
+
+  if (type === 'choose') return (
+    <main className="project-type-screen">
+      <div className="project-type-content">
+        <button className="wizard-back" onClick={onCancel} aria-label="Вернуться к проектам">←</button>
+        <header className="project-type-heading">
+          <span className="workspace-eyebrow">НОВЫЙ ПРОЕКТ</span>
+          <h1>Что будем создавать?</h1>
+          <p>Выберите тип проекта, чтобы перейти к подходящим инструментам.</p>
+        </header>
+        <div className="project-type-options">
+          <button className="project-type-option" onClick={() => setType('site')}>
+            <span className="project-type-icon">▧</span>
+            <strong>Веб-сайт</strong>
+            <small>Соберите сайт из готовых блоков, выберите дизайн и опубликуйте его.</small>
+            <span className="project-type-link">Перейти к созданию <i>→</i></span>
+          </button>
+          <button className="project-type-option" onClick={() => onMobile('')}>
+            <span className="project-type-icon">▯</span>
+            <strong>Мобильное приложение</strong>
+            <small>Выберите шаблон приложения и скачайте готовый Flutter-проект.</small>
+            <span className="project-type-link">Открыть Flutter-шаблоны <i>→</i></span>
+          </button>
+        </div>
+      </div>
+    </main>
+  )
 
   return (
     <div className="workspace-wizard grid lg:grid-cols-[360px_1fr] min-h-screen lg:h-screen">

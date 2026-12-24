@@ -4,6 +4,19 @@ export type MobileApp = { id: string; group: string; name: string; action: strin
 const a = (id: string, group: string, name: string, action: string, cart: string, note: string, items: string): MobileApp =>
   ({ id, group, name, action, cart, note, items: items.split(';').map(x => { const [t, p, c] = x.split('|'); return [t, +p, c] }) })
 
+export const mobileBlockOptions = [
+  { id: 'hero', name: 'Обложка' },
+  { id: 'search', name: 'Поиск' },
+  { id: 'categories', name: 'Категории' },
+  { id: 'catalog', name: 'Каталог' },
+  { id: 'promo', name: 'Предложение' },
+  { id: 'contacts', name: 'Контакты' },
+] as const
+export type MobileBlockType = typeof mobileBlockOptions[number]['id']
+export type MobileBlock = { id: MobileBlockType; type: MobileBlockType }
+const DEFAULT_MOBILE_BLOCKS: MobileBlockType[] = ['hero', 'search', 'categories', 'catalog']
+export const defaultMobileBlocks: MobileBlock[] = DEFAULT_MOBILE_BLOCKS.map(type => ({ id: type, type }))
+
 export const mobileApps = [
   a('clothes', 'Магазины', 'Магазин одежды', 'В корзину', 'Корзина', 'Адрес и размер', 'Футболка|900|Верх;Худи|2200|Верх;Джинсы|2500|Низ;Кроссовки|4200|Обувь'),
   a('electronics', 'Магазины', 'Магазин техники', 'В корзину', 'Корзина', 'Адрес доставки', 'Наушники|3500|Аудио;Колонка|4800|Аудио;Зарядка|900|Аксессуары;Чехол|500|Аксессуары'),
@@ -17,12 +30,13 @@ export const mobileApps = [
   a('tours', 'Путешествия', 'Туры', 'Выбрать тур', 'Бронь', 'Дата и число человек', 'Иссык-Куль|25000|Озёра;Сон-Куль|18000|Озёра;Ала-Арча|2500|Горы;Арсланбоб|11000|Природа'),
 ]
 
-export type Look = { name: string; accent: string; bg: string; grid: boolean; url: string; key: string }
+export type Look = { name: string; accent: string; bg: string; grid: boolean; blocks: MobileBlock[]; phone: string; email: string; address: string; url: string; key: string }
 const image = (app: MobileApp, i: number) => `https://picsum.photos/seed/${app.id}${i}/600/400`
 export const itemImage = image
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`
 const d = (s: string) => `'${s.replace(/[\\'$]/g, '\\$&').replace(/\s+/g, ' ')}'`
 const isDark = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128 }
+const dartList = (values: string[]) => `<String>[${values.map(d).join(', ')}]`
 
 const schema = (app: MobileApp) => `-- Supabase: SQL Editor -> paste everything -> Run
 create table profiles (id uuid primary key references auth.users on delete cascade, role text not null default 'user');
@@ -84,6 +98,10 @@ const accentColor = ${color(look.accent)};
 const backgroundColor = ${color(look.bg)};
 const darkTheme = ${isDark(look.bg)};
 const gridLayout = ${look.grid};
+const layoutBlocks = ${dartList(look.blocks.map(block => block.type))};
+const contactPhone = ${d(look.phone)};
+const contactEmail = ${d(look.email)};
+const contactAddress = ${d(look.address || app.note)};
 const actionTitle = ${d(app.action)};
 const cartTitle = ${d(app.cart)};
 const noteLabel = ${d(app.note)};
@@ -104,15 +122,19 @@ flutter:
     'supabase/schema.sql': schema(app),
     'README.md': `# ${look.name}
 
-1. Создайте проект на supabase.com, откройте SQL Editor и выполните supabase/schema.sql.
+Полноценное Flutter-приложение: главная, каталог, корзина, контакты и профиль. Вкладки переключаются в нижней панели; товары открываются отдельно, а заказ отправляется из корзины.
+
+## Запуск
+1. Создайте проект на supabase.com, откройте SQL Editor и выполните весь файл supabase/schema.sql.
 2. Впишите Project URL и anon (или publishable) ключ в lib/config.dart. Ключ service_role в приложение не вставляйте.
-3. В этой папке: flutter create . && flutter pub get && flutter run
-4. Для APK добавьте в android/app/src/main/AndroidManifest.xml строку:
-   <uses-permission android:name="android.permission.INTERNET" />
-   затем: flutter build apk
-5. Сброс пароля: в Supabase, Authentication → Email Templates → Reset Password, добавьте в письмо {{ .Token }}.
-6. Для iPhone добавьте в ios/Runner/Info.plist ключ NSPhotoLibraryUsageDescription с текстом, зачем нужны фото.
-7. Изменить или удалить товар: долгое нажатие на карточку (только администратор).
+3. В этой папке выполните: flutter create . && flutter pub get && flutter run
+4. Для APK добавьте в android/app/src/main/AndroidManifest.xml строку <uses-permission android:name="android.permission.INTERNET" />, затем выполните flutter build apk.
+
+## Настройка и публикация
+- Тема, раскладка главной, товары и контакты задаются в lib/config.dart и supabase/schema.sql.
+- Регистрация и вход доступны во вкладке «Профиль». Чтобы оформить заказ, войдите в аккаунт.
+- Для сброса пароля настройте письмо Recovery в Supabase Auth.
+- Чтобы управлять товарами, назначьте пользователю роль admin SQL-командой из конца schema.sql. Администратор может добавлять товары и менять их по долгому нажатию на карточку.
 `,
   }
 }
