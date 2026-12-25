@@ -56,6 +56,16 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
 
   useEffect(() => { if (open) void refresh() }, [open, refresh])
   const [panel, setPanel] = useState(false)
+  const [query, setQuery] = useState(''), [found, setFound] = useState<Person[]>([]), [searchNote, setSearchNote] = useState('')
+  useEffect(() => {
+    setFound([]); setSearchNote('')
+    if (query.trim().length < 2) return
+    let stale = false
+    const timer = window.setTimeout(() => api<Person[]>(`/search?q=${encodeURIComponent(query.trim())}`)
+      .then(list => { if (!stale) { setFound(list); setSearchNote(list.length ? '' : 'Никого не найдено') } })
+      .catch(e => { if (!stale) setSearchNote((e as Error).message) }), 300)
+    return () => { stale = true; clearTimeout(timer) }
+  }, [query])
   const show = () => { setOpen(true); void window.Notification?.requestPermission() }
   useEffect(() => { window.addEventListener('vwb-chat', show); return () => window.removeEventListener('vwb-chat', show) }, [])
   // Live events; reconnects by itself, also after signing in
@@ -160,6 +170,10 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
     <aside className="w-44 sm:w-60 shrink-0 bg-[#17171f] border-r border-white/5 flex flex-col min-h-0">
       <div className="h-12 shrink-0 border-b border-black/30 px-3 flex items-center justify-between font-semibold">{chat?.group ? chat.name : 'Сообщения'}</div>
       <div className="flex-1 overflow-auto p-2 flex flex-col gap-0.5">
+        {state && !state.me && <button className="btn-primary mb-2" onClick={editProfile}>Выбрать никнейм</button>}
+        {state?.me && <input className="input mb-2 w-full" placeholder="Найти по никнейму…" value={query} onChange={e => setQuery(e.target.value)} />}
+        {found.map(f => <button key={f.id} className={row(false)} onClick={() => { setProfile(f); setQuery('') }}>{bubble(f.nick, 'w-8 h-8')}<span className="flex-1 truncate">{f.nick}</span></button>)}
+        {searchNote && <p className="text-xs text-zinc-500 px-2 mb-2">{searchNote}</p>}
         {state?.requests.map(r => <div key={r.id} className="flex items-center gap-1 bg-[#232428] rounded p-2"><span className="flex-1">{r.nick} хочет дружить</span><button className={round} onClick={() => run(api('/answer', { id: r.id, accept: true }))}>✓</button><button className={round} onClick={() => run(api('/answer', { id: r.id, accept: false }))}>✕</button></div>)}
         <div className="chat-direct-heading">
           <p>ЛИЧНЫЕ СООБЩЕНИЯ</p>

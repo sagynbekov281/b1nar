@@ -37,13 +37,13 @@ function Sidebar({ session, entries, active, onProfile, onProjects, onChat, onOp
   const nav = (selected: boolean) => `workspace-nav-item ${selected ? 'workspace-nav-active' : ''}`
   return <aside className="workspace-sidebar">
     <div className="workspace-brand">
-      <span className="workspace-mark">✳</span>
-      <span><b>VWB Studio</b><small>WEBSITE BUILDER</small></span>
+      <img src="/logo.png" alt="" className="w-10 h-10" />
+      <span><b>BINAR</b><small>WEBSITE BUILDER</small></span>
     </div>
     <div className="workspace-nav-label">ПЛАТФОРМА</div>
     <nav className="grid gap-1">
-      <button className={nav(active === 'projects')} onClick={onProjects}><span>▧</span>Проекты</button>
-      <button className={nav(active === 'chat')} onClick={onChat}><span>◌</span>Чаты</button>
+      <button className={nav(active === 'projects')} onClick={onProjects}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Проекты</button>
+      <button className={nav(active === 'chat')} onClick={onChat}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Чаты</button>
     </nav>
     <div className="workspace-nav-label mt-8">ПОСЛЕДНИЕ ПРОЕКТЫ</div>
     <nav className="grid gap-1">
@@ -61,11 +61,12 @@ function Sidebar({ session, entries, active, onProfile, onProjects, onChat, onOp
 function Profile({ session, onAuth, onSignOut }: { session: Session; onAuth: (session: Session) => void; onSignOut: () => Promise<void> }) {
   const [mode, setMode] = useState<'login' | 'register' | null>(null)
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [err, setErr] = useState('')
+  const [nick, setNick] = useState('')
   const [busy, setBusy] = useState(false)
   const go = async () => {
     if (!mode) return
     setBusy(true); setErr('')
-    try { onAuth(await auth(mode, email, password)) }
+    try { onAuth(await auth(mode, email, password, nick.trim())) }
     catch (e) { setErr(errorMessage(e)) }
     finally { setBusy(false) }
   }
@@ -75,6 +76,7 @@ function Profile({ session, onAuth, onSignOut }: { session: Session; onAuth: (se
         {session.guest ? <p className="text-sm text-zinc-400">Вы работаете без аккаунта: проекты привязаны к этому браузеру. Зарегистрируйтесь, чтобы открыть их с другого устройства.</p> : <p className="text-sm text-zinc-400">Вы вошли как {session.email}</p>}
         {mode ? <>
           <h2 className="font-medium">{mode === 'register' ? 'Регистрация' : 'Вход'}</h2>
+          {mode === 'register' && <input className="input" placeholder="Никнейм (по нему вас найдут друзья)" maxLength={24} value={nick} onChange={e => setNick(e.target.value)} />}
           <input className="input" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
           <input className="input" type="password" placeholder="Пароль (от 8 символов)" value={password} onChange={e => setPassword(e.target.value)} />
           <div className="flex gap-2">
@@ -172,7 +174,7 @@ export default function App() {
       <div className="workspace-content">
         <section className="workspace-welcome">
           <div><span className="workspace-eyebrow">СТУДИЯ СОЗДАНИЯ САЙТОВ</span><h2>Всё для ваших<br /><span>лучших проектов.</span></h2><p>Создавайте, редактируйте и публикуйте сайты в одном месте.</p><button className="btn-primary" onClick={() => setView('wizard')}>Создать проект <span className="ml-2">→</span></button></div>
-          <div className="workspace-welcome-art" aria-hidden="true"><div className="workspace-art-orbit workspace-art-orbit-one" /><div className="workspace-art-orbit workspace-art-orbit-two" /><span>✳</span><i>VWB<br />STUDIO</i></div>
+          <div className="workspace-welcome-art" aria-hidden="true"><div className="workspace-art-orbit workspace-art-orbit-one" /><div className="workspace-art-orbit workspace-art-orbit-two" /><span><img src="/logo.png" alt="" style={{ width: '90%', height: '90%', objectFit: 'contain' }} /></span><i>BINAR</i></div>
         </section>
         <div className="workspace-section-heading">
           <span className="workspace-eyebrow">ВАШИ РАБОТЫ</span>

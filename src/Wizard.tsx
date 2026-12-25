@@ -59,7 +59,7 @@ export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p:
             <span className="project-type-link">Перейти к созданию <i>→</i></span>
           </button>
           <button className="project-type-option" onClick={() => onMobile('')}>
-            <span className="project-type-icon">▯</span>
+            <span className="project-type-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
             <strong>Мобильное приложение</strong>
             <small>Выберите шаблон приложения и скачайте готовый Flutter-проект.</small>
             <span className="project-type-link">Открыть Flutter-шаблоны <i>→</i></span>

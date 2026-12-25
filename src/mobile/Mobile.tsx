@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import JSZip from 'jszip'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, type CollisionDetection, type DragEndEvent, useSensor, useSensors } from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -62,6 +62,21 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Все')
   const [url, setUrl] = useState(''), [key, setKey] = useState('')
+  const [stage, setStage] = useState<'wizard' | 'editor'>('wizard')
+  const [step, setStep] = useState(0)
+  const [restored, setRestored] = useState(false)
+  // The draft survives closing the page
+  useEffect(() => {
+    try {
+      const d = initialName ? null : JSON.parse(localStorage.getItem('binar-mobile') || 'null')
+      if (d) { setApp(d.app); setBlocks(d.blocks); setStyle(designStyles.find(s => s.id === d.style) ?? designStyles[1]); setName(d.name); setGrid(d.grid); setPhone(d.phone); setEmail(d.email); setAddress(d.address); setUrl(d.url); setKey(d.key); setStage('editor') }
+    } catch { /* broken draft: start again */ }
+    setRestored(true)
+  }, [])
+  useEffect(() => {
+    if (!restored || stage !== 'editor') return
+    try { localStorage.setItem('binar-mobile', JSON.stringify({ app, blocks, style: style.id, name, grid, phone, email, address, url, key })) } catch { /* storage is full */ }
+  }, [restored, stage, app, blocks, style, name, grid, phone, email, address, url, key])
   const title = name.trim() || app.name
   const t = style.theme
   const chip = (on: boolean) => on ? 'btn-primary' : 'btn'
@@ -189,31 +204,83 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
     const link = document.createElement('a'); link.href = href; link.download = `${app.id}-flutter.zip`; link.click()
     setTimeout(() => URL.revokeObjectURL(href), 1000)
   }
-  return (
-    <div className="flutter-builder">
-      <div className="flutter-builder-controls">
-        <div className="flutter-builder-heading"><div><span className="workspace-eyebrow">НОВЫЙ ПРОЕКТ</span><h1>Мобильное приложение</h1></div><button className="btn" onClick={onClose}>← Назад</button></div>
-        <div className="flutter-builder-categories">{['Все', ...new Set(mobileApps.map(a => a.group))].map(g => <button key={g} className={chip(g === group)} onClick={() => setGroup(g)}>{g}</button>)}</div>
-        <div className="flutter-builder-template-grid">{mobileApps.filter(a => group === 'Все' || a.group === group).map(a => <button key={a.id} className={`flutter-builder-template ${a.id === app.id ? 'flutter-builder-template-active' : ''}`} onClick={() => setApp(a)}>{a.name}</button>)}</div>
-        <section className="flutter-builder-section"><div className="flutter-builder-section-heading"><h2>Экраны приложения</h2><small>Нажмите экран, чтобы открыть его в телефоне</small></div><div className="flutter-screen-list">{screens.map(item => <button type="button" key={item.id} className={`flutter-screen-item ${previewScreen === item.id ? 'flutter-screen-item-active' : ''}`} onClick={() => setPreviewScreen(item.id)}><span>{item.icon}</span>{item.id === 'cart' ? app.cart : item.name}<small>{item.id === 'cart' && previewCart.length ? previewCart.reduce((sum, line) => sum + line.count, 0) : ''}</small></button>)}</div></section>
-        {previewScreen === 'home' && <section className="flutter-builder-section"><div className="flutter-builder-section-heading"><h2>Блоки главной</h2><small>Меняйте порядок перетаскиванием или стрелками в предпросмотре</small></div><div className="flutter-builder-block-palette">{mobileBlockOptions.map(option => { const added = blocks.some(block => block.type === option.id); return <button key={option.id} className="flutter-builder-block-add" disabled={added} onClick={() => addBlock(option.id)}>{added ? '✓' : '＋'} {option.name}</button> })}</div></section>}
-        {previewScreen === 'catalog' && <section className="flutter-builder-section"><div className="flutter-builder-section-heading"><h2>Настройка каталога</h2><small>Вид каталога и карточки настраиваются отдельно</small></div><div className="flutter-builder-options"><button className={chip(grid)} onClick={() => setGrid(true)}>▦ Сетка</button><button className={chip(!grid)} onClick={() => setGrid(false)}>☰ Список</button></div></section>}
-        {previewScreen === 'contacts' && <section className="flutter-builder-section"><h2>Контактные данные</h2><label>Телефон<input className="input" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label><label>Email<input className="input" type="email" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Адрес<input className="input" value={address} onChange={event => setAddress(event.target.value)} /></label></section>}
-        {previewScreen === 'cart' && <section className="flutter-builder-section"><h2>Корзина и оформление заказа</h2><small>Добавьте товары из каталога телефона, измените количество или удалите их. В Flutter-приложении заказ отправляется в Supabase.</small></section>}
-        {previewScreen === 'profile' && <section className="flutter-builder-section"><h2>Профиль пользователя</h2><small>В экспортированном приложении работают регистрация, вход, восстановление пароля и история заказов.</small></section>}
-        <section className="flutter-builder-section"><h2>Стиль приложения</h2><div className="flutter-builder-style-grid">{designStyles.map(s => <button key={s.id} onClick={() => setStyle(s)} className={`flutter-builder-style ${s.id === style.id ? 'flutter-builder-style-active' : ''}`} style={{ background: s.theme.bg, color: s.theme.text }}><span style={{ background: s.theme.accent }} />{s.name}</button>)}</div></section>
-        {(previewScreen === 'home' || previewScreen === 'catalog') && <section className="flutter-builder-section"><div className="flutter-builder-section-heading"><h2>Товары каталога</h2><small>Изменения сразу видны на главной и в каталоге</small></div><div className="flutter-item-editor-list">{app.items.map(([itemName, price, itemCategory], index) => <div className="flutter-item-editor-row" key={`${app.id}-${index}`}><div className="flutter-item-reorder"><button className="flutter-item-move" disabled={index === 0} aria-label={`Поднять товар ${itemName}`} onClick={() => reorderItems(index, index - 1)}>↑</button><button className="flutter-item-move" disabled={index === app.items.length - 1} aria-label={`Опустить товар ${itemName}`} onClick={() => reorderItems(index, index + 1)}>↓</button></div><input className="input" aria-label={`Название товара ${index + 1}`} value={itemName} onChange={event => updateItem(index, 0, event.target.value)} /><input className="input" aria-label={`Цена товара ${index + 1}`} type="number" min="0" step="1" value={price} onChange={event => updateItem(index, 1, Math.max(0, Number(event.target.value) || 0))} /><input className="input" aria-label={`Категория товара ${index + 1}`} value={itemCategory} onChange={event => updateItem(index, 2, event.target.value)} /><button className="flutter-item-remove" aria-label={`Удалить товар ${itemName}`} disabled={app.items.length === 1} onClick={() => setApp(current => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))}>×</button></div>)}</div><button className="btn flutter-item-add" onClick={addItem}>＋ Добавить товар</button></section>}
-        <label>Название приложения<input className="input" placeholder={app.name} value={name} onChange={e => setName(e.target.value)} /></label>
-        <label className="grid gap-1">Supabase URL (можно вписать позже)<input className="input" value={url} onChange={e => setUrl(e.target.value)} /></label>
-        <label className="grid gap-1">Supabase anon key (не service_role)<input className="input" value={key} onChange={e => setKey(e.target.value)} /></label>
-        <button className="btn-primary flutter-builder-download" onClick={download}>Скачать проект Flutter <span>→</span></button>
-      </div>
-      <div className="flutter-builder-preview">
-        <div className="flutter-device" style={{ background: t.bg, color: t.text, fontFamily: t.font }}>
-          <div className="flutter-device-title"><span>{title}</span><small>{screens.find(item => item.id === previewScreen)?.name}</small></div>
-          {renderScreen()}
-          <div className="flutter-device-nav" style={{ borderColor: t.accent + '55' }}>{screens.map(item => <button type="button" key={item.id} aria-label={`Открыть экран ${item.id === 'cart' ? app.cart : item.name}`} className={previewScreen === item.id ? 'flutter-device-nav-active' : ''} style={previewScreen === item.id ? { color: t.accent } : undefined} onClick={() => setPreviewScreen(item.id)}><span>{item.icon}</span><small>{item.id === 'cart' ? app.cart : item.name}</small></button>)}</div>
+  const device = <div className="flutter-device" style={{ background: t.bg, color: t.text, fontFamily: t.font }}>
+    <div className="flutter-device-title"><span>{title}</span><small>{screens.find(item => item.id === previewScreen)?.name}</small></div>
+    {renderScreen()}
+    <div className="flutter-device-nav" style={{ borderColor: t.accent + '55' }}>{screens.map(item => <button type="button" key={item.id} className={previewScreen === item.id ? 'flutter-device-nav-active' : ''} style={previewScreen === item.id ? { color: t.accent } : undefined} onClick={() => setPreviewScreen(item.id)}><span>{item.icon}</span><small>{item.id === 'cart' ? app.cart : item.name}</small></button>)}</div>
+  </div>
+  const styles = <div className="grid grid-cols-2 gap-2">{designStyles.map(s => <button key={s.id} onClick={() => setStyle(s)} className={`flutter-builder-style ${s.id === style.id ? 'flutter-builder-style-active' : ''}`} style={{ background: s.theme.bg, color: s.theme.text }}><span style={{ background: s.theme.accent }} />{s.name}</button>)}</div>
+  const view = <div className="flex gap-2"><button className={chip(grid)} onClick={() => setGrid(true)}>Сетка</button><button className={chip(!grid)} onClick={() => setGrid(false)}>Список</button></div>
+  const toggleBlock = (type: MobileBlock['type']) => blocks.some(block => block.type === type) ? setBlocks(blocks.filter(block => block.type !== type)) : addBlock(type)
+  const palette = <div className="grid grid-cols-2 gap-2">{mobileBlockOptions.map(option => <button key={option.id} className={chip(blocks.some(block => block.type === option.id))} onClick={() => toggleBlock(option.id)}>{option.name}</button>)}</div>
+  const contacts = <>
+    <label className="grid gap-1">Телефон<input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+    <label className="grid gap-1">Email<input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
+    <label className="grid gap-1">Адрес<input className="input" value={address} onChange={e => setAddress(e.target.value)} /></label>
+  </>
+  const base = <>
+    <label className="grid gap-1">Supabase URL (можно позже)<input className="input" value={url} onChange={e => setUrl(e.target.value)} /></label>
+    <label className="grid gap-1">Supabase anon key<input className="input" value={key} onChange={e => setKey(e.target.value)} /></label>
+  </>
+  const steps = ['Бизнес', 'Дизайн', 'Функции']
+
+  if (stage === 'wizard') return (
+    <div className="workspace-wizard grid lg:grid-cols-[360px_1fr] min-h-screen lg:h-screen">
+      <aside className="wizard-side panel border-r flex flex-col min-h-0">
+        <div className="wizard-heading"><button className="wizard-back" onClick={onClose} aria-label="Вернуться к проектам">←</button><span><b>Новый проект</b><small>Создание приложения</small></span></div>
+        <div className="wizard-steps">{steps.map((s, i) => <button key={s} className={`wizard-step ${i === step ? 'wizard-step-active' : ''} ${i < step ? 'wizard-step-done' : ''}`} onClick={() => setStep(i)}><span>{i < step ? '✓' : i + 1}</span><span>{s}</span></button>)}</div>
+        <div className="flex-1 overflow-auto px-5 pb-5 grid content-start gap-5 text-sm">
+          {step === 0 && <>
+            <label className="grid gap-1">Название приложения<input className="input" placeholder={app.name} value={name} onChange={e => setName(e.target.value)} /></label>
+            {contacts}
+            <div className="grid gap-2">Чем занимаетесь?<div className="flex flex-wrap gap-2">{['Все', ...new Set(mobileApps.map(a => a.group))].map(g => <button key={g} className={chip(g === group)} onClick={() => setGroup(g)}>{g}</button>)}</div>
+              <div className="grid grid-cols-2 gap-2">{mobileApps.filter(a => group === 'Все' || a.group === group).map(a => <button key={a.id} className={chip(a.id === app.id)} onClick={() => { setApp(a); setCategory('Все') }}>{a.name}</button>)}</div></div>
+          </>}
+          {step === 1 && <><div className="grid gap-2">Стиль{styles}</div><div className="grid gap-2">Вид каталога{view}</div></>}
+          {step === 2 && <><div className="grid gap-2">Блоки главного экрана{palette}</div>{base}</>}
         </div>
+        <div className="p-5 flex gap-2">
+          <button className="btn" onClick={() => step ? setStep(step - 1) : onClose()}>{step ? 'Назад' : 'Отмена'}</button>
+          {step < 2 && <button className="btn" onClick={() => setStep(step + 1)}>Дальше</button>}
+          <button className="btn-primary ml-auto" onClick={() => setStage('editor')}>Создать приложение</button>
+        </div>
+      </aside>
+      <main className="wizard-preview-shell flex flex-col gap-3 p-4 min-h-[70vh]">
+        <div className="wizard-preview-bar"><span><i /> Предпросмотр приложения</span></div>
+        <div className="flex-1 grid place-items-center overflow-auto">{device}</div>
+      </main>
+    </div>
+  )
+
+  return (
+    <div className="editor-shell h-screen grid grid-rows-[auto_1fr]">
+      <header className="editor-toolbar panel border-b flex items-center gap-2 px-3 py-2 flex-wrap">
+        <button className="btn" onClick={onClose}>← Проекты</button>
+        <input className="input !w-56" placeholder={app.name} value={name} onChange={e => setName(e.target.value)} />
+        <span className="text-xs text-zinc-500">Черновик сохраняется в этом браузере</span>
+        <button className="btn ml-auto" onClick={() => { if (window.confirm('Начать новое приложение? Текущий черновик заменится.')) { localStorage.removeItem('binar-mobile'); setName(''); setStep(0); setStage('wizard') } }}>Новое приложение</button>
+        <button className="btn-primary" onClick={() => void download()}>Скачать проект Flutter</button>
+      </header>
+      <div className="editor-columns grid min-h-0">
+        <aside className="editor-panel panel border-r p-3 overflow-auto grid content-start gap-4 text-sm">
+          <div className="grid gap-1"><h2 className="text-xs text-zinc-500">Экраны</h2>{screens.map(item => <button type="button" key={item.id} className={`flutter-screen-item ${previewScreen === item.id ? 'flutter-screen-item-active' : ''}`} onClick={() => setPreviewScreen(item.id)}><span>{item.icon}</span>{item.id === 'cart' ? app.cart : item.name}</button>)}</div>
+          <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Блоки главной</h2>{palette}<p className="text-xs text-zinc-500">Порядок меняется перетаскиванием в телефоне.</p></div>
+        </aside>
+        <main className="editor-canvas overflow-auto p-4 grid place-items-center">{device}</main>
+        <aside className="editor-panel panel border-l p-3 overflow-auto grid content-start gap-4 text-sm">
+          {previewScreen === 'contacts' && contacts}
+          {(previewScreen === 'home' || previewScreen === 'catalog') && <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Товары</h2>
+            {app.items.map(([itemName, price, itemCategory], index) => <div key={`${app.id}-${index}`} className="border border-zinc-800 rounded-lg p-2 grid grid-cols-[1fr_80px] gap-1">
+              <input className="input col-span-2" aria-label="Название товара" value={itemName} onChange={e => updateItem(index, 0, e.target.value)} />
+              <input className="input" aria-label="Категория товара" value={itemCategory} onChange={e => updateItem(index, 2, e.target.value)} />
+              <input className="input" aria-label="Цена товара" type="number" min="0" value={price} onChange={e => updateItem(index, 1, Math.max(0, Number(e.target.value) || 0))} />
+              <div className="col-span-2 flex gap-1"><button className="btn" onClick={() => reorderItems(index, index - 1)}>↑</button><button className="btn" onClick={() => reorderItems(index, index + 1)}>↓</button><button className="btn ml-auto" disabled={app.items.length === 1} onClick={() => setApp({ ...app, items: app.items.filter((_, i) => i !== index) })}>Удалить</button></div>
+            </div>)}
+            <button className="btn" onClick={addItem}>＋ Добавить товар</button></div>}
+          <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Вид каталога</h2>{view}</div>
+          <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Стиль</h2>{styles}</div>
+          {previewScreen === 'profile' && base}
+        </aside>
       </div>
     </div>
   )

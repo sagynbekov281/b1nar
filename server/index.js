@@ -141,16 +141,23 @@ app.post('/api/guest', (_req, res) => {
 })
 app.get('/api/profile', auth, (req, res) => res.json({ guest: req.guest, email: req.guest ? null : req.email }))
 
-await registerSocial(app, auth)
+const social = await registerSocial(app, auth)
 
 app.post('/api/register', async (req, res) => {
   const { email, password } = req.body ?? {}
   if (typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email' })
   if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' })
-  const mail = email.toLowerCase()
-  if (await store.findUser(mail)) return res.status(409).json({ error: 'Email already registered' })
-  const salt = randomBytes(16).toString('hex')
-  const u = await store.createUser({ email: mail, salt, hash: hash(password, salt).toString('hex') })
+  const mail = email.toLowerCase(), nick = String(req.body.nick ?? '').trim()
+  if (!social.nickValid(nick)) return res.status(400).json({ error: 'Никнейм: 3–24 буквы или цифры, можно _ . -' })
+  if (social.nickTaken(nick)) return res.status(409).json({ error: 'Такой или похожий никнейм уже занят' })
+  const release = social.reserve(nick)
+  let u
+  try {
+    if (await store.findUser(mail)) return res.status(409).json({ error: 'Email already registered' })
+    const salt = randomBytes(16).toString('hex')
+    u = await store.createUser({ email: mail, salt, hash: hash(password, salt).toString('hex') })
+    social.setNick(u.id, nick)
+  } finally { release() }
   const guest = guestUid(req)
   if (guest) await store.transferProjects(guest, u.id)
   res.status(201).json({ token: token(u.id) })

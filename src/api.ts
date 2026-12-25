@@ -36,8 +36,8 @@ export async function ensureSession() {
   return startGuestSession()
 }
 
-export async function auth(mode: 'register' | 'login', email: string, password: string) {
-  const d = await call<{ token: string }>(`/${mode}`, 'POST', { email, password })
+export async function auth(mode: 'register' | 'login', email: string, password: string, nick = '') {
+  const d = await call<{ token: string }>(`/${mode}`, 'POST', { email, password, nick })
   setToken(d.token)
   return getProfile()
 }
