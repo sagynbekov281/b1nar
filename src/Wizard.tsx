@@ -1,3 +1,4 @@
+import BackgroundPicker from './BackgroundPicker'
 import { applyInfo } from './extras'
 import { useMemo, useState } from 'react'
 import { categories, templates, features, buildProject } from './engine/registry'
@@ -23,6 +24,7 @@ export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p:
   const [info, setInfo] = useState({ phone: '', email: '', address: '', whatsapp: true })
   const [mobile, setMobile] = useState(false)
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [look, setLook] = useState<{ css: string; bg?: string; text?: string }>({ css: '' }), [find, setFind] = useState('')
 
   const project = useMemo(() => {
     const base = templates.find(t => t.id === tpl)!
@@ -30,7 +32,11 @@ export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p:
     const q = accent ? { ...p, theme: { ...p.theme, accent } } : p
     return anim ? { ...q, pages: q.pages.map(g => ({ ...g, blocks: g.blocks.map(b => b.type === 'navbar' || b.type === 'footer' ? b : { ...b, style: { ...b.style, anim } }) })) } : q
   }, [name, tpl, style, accent, fs, anim])
-  const full = useMemo(() => applyInfo(project, name.trim() === 'Мой сайт' ? '' : name.trim(), info), [project, name, info])
+  const full = useMemo(() => {
+    const q = applyInfo(project, name.trim() === 'Мой сайт' ? '' : name.trim(), info)
+    return { ...q, theme: { ...q.theme, bg: look.bg ?? q.theme.bg, text: look.text ?? q.theme.text }, site: { ...q.site, css: look.css || q.site.css } }
+  }, [project, name, info, look])
+  const changeLook = (fn: (q: Project) => Project) => setLook(() => { const q = fn(full); return { css: q.site.css, bg: q.theme.bg, text: q.theme.text } })
   const html = useMemo(() => previewSite(full), [full])
 
   const pickCat = (c: string) => { setCat(c); setTpl(templates.find(t => t.category === c)!.id); setAccent('') }
@@ -80,7 +86,8 @@ export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p:
             {([['phone', 'Телефон'], ['email', 'Email'], ['address', 'Адрес']] as const).map(([k, l]) => <label key={k} className="grid gap-1">{l}<input className="input" value={info[k]} onChange={e => setInfo({ ...info, [k]: e.target.value })} /></label>)}
             <label className="flex gap-2"><input type="checkbox" checked={info.whatsapp} onChange={e => setInfo({ ...info, whatsapp: e.target.checked })} />Кнопка WhatsApp на этот номер</label>
             <div className="grid gap-2">Чем занимаетесь?
-              <div className="grid grid-cols-2 gap-2">{categories.map(c => <button key={c} className={chip(c === cat)} onClick={() => pickCat(c)}>{CATS[c] ?? c}</button>)}</div></div>
+              <input className="input" placeholder="Найти категорию…" value={find} onChange={e => setFind(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">{categories.filter(c => (CATS[c] ?? c).toLowerCase().includes(find.toLowerCase())).map(c => <button key={c} className={chip(c === cat)} onClick={() => pickCat(c)}>{CATS[c] ?? c}</button>)}</div></div>
           </>}
           {step === 1 && <>
             <div className="grid gap-2">Структура сайта
@@ -88,10 +95,11 @@ export default function Wizard({ onCreate, onCancel, onMobile }: { onCreate: (p:
             <div className="grid gap-2">Стиль
               <div className="grid grid-cols-2 gap-2">
                 {[{ id: '', name: 'Как в шаблоне', theme: templates.find(t => t.id === tpl)!.theme }, ...designStyles].map(s => (
-                  <button key={s.id} onClick={() => { setStyle(s.id); setAccent('') }} className={`rounded-lg border-2 p-3 text-left ${s.id === style ? 'border-violet-500' : 'border-transparent'}`} style={{ background: s.theme.bg, color: s.theme.text }}>
+                  <button key={s.id} onClick={() => { setStyle(s.id); setAccent(''); setLook(l => ({ css: l.css })) }} className={`rounded-lg border-2 p-3 text-left ${s.id === style ? 'border-violet-500' : 'border-transparent'}`} style={{ background: s.theme.bg, color: s.theme.text }}>
                     <span className="block h-2 w-10 rounded-full mb-2" style={{ background: s.theme.accent }} />{s.name}
                   </button>))}
               </div></div>
+            <BackgroundPicker p={full} change={changeLook} />
             <label className="flex items-center gap-3">Цвет кнопок<input type="color" value={project.theme.accent} onChange={e => setAccent(e.target.value)} className="h-9 w-16 bg-transparent" /></label>
           </>}
           {step === 2 && <div className="grid gap-3"><label className="grid gap-1">Анимация блоков<select className="input" value={anim} onChange={e => setAnim(e.target.value)}><option value="">Без анимации</option>{animations.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>{features.filter(f => f.id !== 'animations').map(f => <label key={f.id} className="flex gap-2"><input type="checkbox" checked={fs.includes(f.id)} onChange={() => toggle(f.id)} />{FEATS[f.id] ?? f.label}</label>)}</div>}

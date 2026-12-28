@@ -427,6 +427,13 @@ for (const [cat, a, b, accent, title, sub, button, heading, offers, perks] of ca
       theme: n ? { accent, bg: '#ffffff', text: '#17171c' } : { accent, bg: '#111015', text: '#f4f2f7' },
       pages: [{ name: 'Главная', path: '/', blocks: n ? [nav, hero, why, list, book, cta, foot] : [nav, hero, ['decor', { kind: 'crystals' }], list, why, book, cta, foot] },
         { name: 'Контакты', path: '/contact', blocks: [nav, ['contact', { heading: 'Связаться с нами', subtitle: sub, button: 'Отправить', email: 'info@example.kg', phone: '+996 700 000 000', address: 'Бишкек' }], foot] }] })
+    if (!n) {
+      const map: BD = ['map', { heading: 'Где мы', address: 'Бишкек', height: '300' }], hours: BD = ['hours', {}]
+      const layouts: [string, BD[]][] = [['Лендинг', [nav, hero, why, list, cta, foot]], ['Сразу услуги', [nav, list, book, hours, foot]], ['С картой', [nav, hero, list, map, book, foot]], ['Мобильный', [nav, hero, list, ['whatsapp', {}], foot]]]
+      layouts.forEach(([label, blocks], v) => templates.push({ id: `t${catalog.findIndex(x => x[0] === cat)}-v${v}`, name: `${brand} · ${label}`, category: cat, blurb: sub,
+        theme: { accent, bg: v % 2 ? '#ffffff' : '#111015', text: v % 2 ? '#17171c' : '#f4f2f7' },
+        pages: [{ name: 'Главная', path: '/', blocks }, { name: 'Контакты', path: '/contact', blocks: [nav, ['contact', { heading: 'Связаться с нами', subtitle: sub, button: 'Отправить', email: 'info@example.kg', phone: '+996 700 000 000', address: 'Бишкек' }], foot] }] }))
+    }
   })
 }
 

@@ -360,3 +360,35 @@ body { @apply bg-[#0e0e12] text-zinc-200 antialiased; font-family: 'Segoe UI', s
 html.light { filter: invert(1) hue-rotate(180deg); background: #f0eff4; }
 html.light body { min-height: 100vh; }
 html.light img, html.light iframe, html.light video { filter: invert(1) hue-rotate(180deg); }
+
+.chat-list-action { width: auto; padding: 0 8px; font-size: 11px; white-space: nowrap; }
+.chat-text-action { flex: 0 0 auto; padding: 6px 10px; border-radius: 8px; background: #2d2b39; font-size: 12px; white-space: nowrap; }
+.chat-text-action:hover { background: #4a338a; color: white; }
+
+/* Clean phone: the app as a visitor sees it */
+.phone-clean .flutter-device-block { border: 0; padding: 0; background: none; }
+.phone-clean .flutter-device-block-tools, .phone-clean .flutter-preview-product-grip { display: none; }
+.phone-clean .flutter-preview-product { cursor: default; }
+.flutter-preview-product img { background: linear-gradient(135deg,#8884,#8882); }
+/* Readable text inside the phone */
+.flutter-preview-product > div, .flutter-preview-product > div strong, .flutter-preview-hero p, .flutter-preview-promo span, .flutter-preview-search, .flutter-preview-search input { font-size: 11px; }
+.flutter-preview-product > div small, .flutter-preview-categories button, .flutter-preview-add-cart, .flutter-preview-hero > button, .flutter-preview-checkout, .flutter-preview-profile input, .flutter-preview-profile > button, .flutter-preview-cart-line small, .flutter-preview-contact-list small { font-size: 10px; }
+.flutter-preview-hero b, .flutter-preview-promo b, .flutter-preview-screen-heading b, .flutter-preview-cart-line b, .flutter-preview-contact-list b, .flutter-preview-total, .flutter-preview-profile > b, .flutter-preview-empty b { font-size: 13px; }
+.flutter-device-nav button small { font-size: 9px; }
+
+/* binar-rail */
+@media (min-width: 761px) {
+  .workspace-shell { grid-template-columns: 68px minmax(0, 1fr); }
+  .workspace-sidebar { width: 68px; z-index: 40; overflow: hidden; transition: width .18s ease, box-shadow .18s ease; }
+  .workspace-sidebar:hover, .workspace-sidebar:focus-within { width: 250px; box-shadow: 18px 0 40px #0007; }
+  .workspace-brand { padding-inline: 0; }
+  .workspace-brand > img { flex: 0 0 auto; }
+  .workspace-nav-item, .workspace-recent-item, .workspace-account { overflow: hidden; white-space: nowrap; }
+  .workspace-nav-item > svg { flex: 0 0 auto; }
+  .workspace-account > span:first-child { flex: 0 0 auto; }
+  .workspace-sidebar .workspace-brand > span, .workspace-sidebar .workspace-nav-label, .workspace-sidebar nav > p,
+  .workspace-sidebar .workspace-recent-item > span:last-child, .workspace-sidebar .workspace-account > span:not(:first-child) { opacity: 0; white-space: nowrap; transition: opacity .12s; }
+  .workspace-sidebar:hover span, .workspace-sidebar:hover p, .workspace-sidebar:hover .workspace-nav-label,
+  .workspace-sidebar:focus-within span, .workspace-sidebar:focus-within p, .workspace-sidebar:focus-within .workspace-nav-label { opacity: 1 !important; }
+  .workspace-recent-item, .workspace-account { padding-inline: 8px; }
+}

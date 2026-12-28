@@ -65,6 +65,7 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
   const [stage, setStage] = useState<'wizard' | 'editor'>('wizard')
   const [step, setStep] = useState(0)
   const [restored, setRestored] = useState(false)
+  const [editing, setEditing] = useState(false), [checking, setChecking] = useState(false)
   // The draft survives closing the page
   useEffect(() => {
     try {
@@ -223,6 +224,22 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
     <label className="grid gap-1">Supabase anon key<input className="input" value={key} onChange={e => setKey(e.target.value)} /></label>
   </>
   const steps = ['Бизнес', 'Дизайн', 'Функции']
+  const problems = [
+    !name.trim() && 'Не задано своё название приложения',
+    !phone.trim() && !email.trim() && 'Нет телефона и email для вкладки «Контакты»',
+    !address.trim() && 'Не указан адрес',
+    !blocks.some(b => b.type === 'catalog') && 'На главной нет блока «Каталог»',
+    app.items.some(i => !i[0].trim()) && 'Есть товар без названия',
+    app.items.some(i => !i[1]) && 'Есть товар с нулевой ценой',
+    app.items.some(i => !i[2].trim()) && 'Есть товар без категории',
+    new Set(app.items.map(i => i[0].trim().toLowerCase())).size < app.items.length && 'Есть товары с одинаковым названием',
+    (!url.trim() || !key.trim()) && 'Supabase не заполнен: впишите URL и anon key (можно позже в lib/config.dart)',
+    url.trim() && !/^https:\/\/.+/.test(url.trim()) && 'Адрес Supabase должен начинаться с https://',
+  ].filter((x): x is string => !!x)
+  const phoneArea = <div className="grid justify-items-center gap-3">
+    <div className="flex gap-2"><button className={chip(!editing)} onClick={() => setEditing(false)}>Как в приложении</button><button className={chip(editing)} onClick={() => { setEditing(true); setPreviewScreen('home') }}>Расставить блоки</button></div>
+    <div className={editing ? '' : 'phone-clean'}>{device}</div>
+  </div>
 
   if (stage === 'wizard') return (
     <div className="workspace-wizard grid lg:grid-cols-[360px_1fr] min-h-screen lg:h-screen">
@@ -247,7 +264,7 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
       </aside>
       <main className="wizard-preview-shell flex flex-col gap-3 p-4 min-h-[70vh]">
         <div className="wizard-preview-bar"><span><i /> Предпросмотр приложения</span></div>
-        <div className="flex-1 grid place-items-center overflow-auto">{device}</div>
+        <div className="flex-1 grid place-items-center overflow-auto">{phoneArea}</div>
       </main>
     </div>
   )
@@ -259,14 +276,18 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
         <input className="input !w-56" placeholder={app.name} value={name} onChange={e => setName(e.target.value)} />
         <span className="text-xs text-zinc-500">Черновик сохраняется в этом браузере</span>
         <button className="btn ml-auto" onClick={() => { if (window.confirm('Начать новое приложение? Текущий черновик заменится.')) { localStorage.removeItem('binar-mobile'); setName(''); setStep(0); setStage('wizard') } }}>Новое приложение</button>
+        <button className="btn" onClick={() => setChecking(true)}>Проверка{problems.length ? ` (${problems.length})` : ' ✓'}</button>
         <button className="btn-primary" onClick={() => void download()}>Скачать проект Flutter</button>
       </header>
+      {checking && <div className="platform-dialog-backdrop" onClick={() => setChecking(false)}><div className="platform-dialog grid gap-2 text-sm" onClick={e => e.stopPropagation()}>
+        <b>Проверка приложения</b>{problems.length ? problems.map(p => <p key={p} className="text-amber-300">• {p}</p>) : <p className="text-green-400">Замечаний нет, можно скачивать.</p>}
+        <button className="btn" onClick={() => setChecking(false)}>Закрыть</button></div></div>}
       <div className="editor-columns grid min-h-0">
         <aside className="editor-panel panel border-r p-3 overflow-auto grid content-start gap-4 text-sm">
           <div className="grid gap-1"><h2 className="text-xs text-zinc-500">Экраны</h2>{screens.map(item => <button type="button" key={item.id} className={`flutter-screen-item ${previewScreen === item.id ? 'flutter-screen-item-active' : ''}`} onClick={() => setPreviewScreen(item.id)}><span>{item.icon}</span>{item.id === 'cart' ? app.cart : item.name}</button>)}</div>
           <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Блоки главной</h2>{palette}<p className="text-xs text-zinc-500">Порядок меняется перетаскиванием в телефоне.</p></div>
         </aside>
-        <main className="editor-canvas overflow-auto p-4 grid place-items-center">{device}</main>
+        <main className="editor-canvas overflow-auto p-4 grid place-items-center">{phoneArea}</main>
         <aside className="editor-panel panel border-l p-3 overflow-auto grid content-start gap-4 text-sm">
           {previewScreen === 'contacts' && contacts}
           {(previewScreen === 'home' || previewScreen === 'catalog') && <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Товары</h2>

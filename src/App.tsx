@@ -1,3 +1,5 @@
+import AccountSettings from './AccountSettings'
+import ResetPassword from './ResetPassword'
 import Tools, { toTrash } from './Tools'
 import { useWork, WorkBar, ProjectMeta } from './Work'
 import { applyInfo } from './extras'
@@ -62,6 +64,7 @@ function Profile({ session, onAuth, onSignOut }: { session: Session; onAuth: (se
   const [mode, setMode] = useState<'login' | 'register' | null>(null)
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [err, setErr] = useState('')
   const [nick, setNick] = useState('')
+  const [forgot, setForgot] = useState(false)
   const [busy, setBusy] = useState(false)
   const go = async () => {
     if (!mode) return
@@ -77,12 +80,14 @@ function Profile({ session, onAuth, onSignOut }: { session: Session; onAuth: (se
         {mode ? <>
           <h2 className="font-medium">{mode === 'register' ? 'Регистрация' : 'Вход'}</h2>
           {mode === 'register' && <input className="input" placeholder="Никнейм (по нему вас найдут друзья)" maxLength={24} value={nick} onChange={e => setNick(e.target.value)} />}
-          <input className="input" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
+          <input className="input" type="email" placeholder="Логин (ваш email)" value={email} onChange={e => setEmail(e.target.value)} />
           <input className="input" type="password" placeholder="Пароль (от 8 символов)" value={password} onChange={e => setPassword(e.target.value)} />
           <div className="flex gap-2">
             <button className="btn-primary" disabled={busy} onClick={() => void go()}>{busy ? 'Подождите…' : mode === 'register' ? 'Регистрация' : 'Вход'}</button>
             <button className="btn" disabled={busy} onClick={() => { setMode(null); setErr('') }}>Отмена</button>
           </div>
+          {mode === 'login' && <button className="text-sm text-violet-300 w-fit" onClick={() => setForgot(true)}>Забыли пароль?</button>}
+          {forgot && <ResetPassword initialEmail={email} onDone={() => setForgot(false)} />}
           {err && <p className="text-sm text-red-400">{err}</p>}
         </> : session.guest ? <div className="flex gap-2">
           <button className="btn-primary" onClick={() => setMode('register')}>Регистрация</button>
@@ -145,7 +150,7 @@ export default function App() {
     <Sidebar session={session} entries={entries} active="none" onProfile={() => setView('profile')} onProjects={() => setView('dash')} onChat={() => setView('chat')} onOpen={entry => { setCurrent(entry); setView('editor') }} />
     <main className="workspace-main">
       <header className="workspace-topbar"><div><span className="workspace-eyebrow">АККАУНТ</span><h1>Аккаунт</h1></div><div className="flex gap-2"><button className="btn" onClick={() => setSettingsNotice(!settingsNotice)}>Настройки</button><button className="btn" onClick={() => setView('dash')}>← К проектам</button></div></header>
-      {settingsNotice && <p className="mx-8 mt-4 rounded-xl border border-violet-500/20 bg-violet-500/5 p-3 text-sm text-violet-200">Настройки аккаунта скоро появятся.</p>}
+      {settingsNotice && <AccountSettings email={session.guest ? null : session.email} />}
       <Profile session={session} onAuth={s => { setSession(s); setView('dash') }} onSignOut={async () => { try { setSession(await startGuestSession()); setView('dash') } catch (e) { setError(errorMessage(e)) } }} />
     </main>
   </div>
@@ -157,7 +162,7 @@ export default function App() {
     </main>
   </div>
   if (demo) return <Demo onClose={() => setDemo(false)} />
-  if (mobile !== null) return <Mobile initialName={mobile} onClose={() => setMobile(null)} />
+  if (mobile !== null) return <Mobile initialName={mobile} onClose={() => { setMobile(null); setView('dash') }} />
   if (view === 'wizard') return <Wizard onCancel={() => setView('dash')} onMobile={name => setMobile(name)} onCreate={async p => { const { rev } = await saveProject(p, 0); setCurrent({ project: p, rev, role: 'owner' }); setView('editor') }} />
   if (view === 'editor' && current) return <Editor key={current.project.id} initial={current.project} rev={current.rev} role={current.role} onExit={() => setView('dash')} />
   const arranged = work.arrange(entries)
@@ -167,7 +172,7 @@ export default function App() {
       <header className="workspace-topbar">
         <div><span className="workspace-eyebrow">ВАША РАБОЧАЯ ОБЛАСТЬ</span><h1>Проекты</h1></div>
         <div className="workspace-top-actions">
-          <label className="workspace-search"><span aria-hidden="true">⌕</span><input aria-label="Поиск проектов" placeholder="Поиск по проектам…" value={work.search} onChange={e => work.setSearch(e.target.value)} /><kbd>Ctrl K</kbd></label>
+          <label className="workspace-search"><span aria-hidden="true">⌕</span><input aria-label="Поиск проектов" placeholder="Поиск по проектам…" value={work.search} onChange={e => work.setSearch(e.target.value)} /></label>
           <button className="btn-primary workspace-create" onClick={() => setView('wizard')}><span>＋</span> Новый проект</button>
         </div>
       </header>

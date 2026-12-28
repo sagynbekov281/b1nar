@@ -29,8 +29,8 @@ export function LinkInput({ value, ctx, onChange }: { value: string; ctx: Ctx; o
     <div className="grid gap-1">
       <select className="input" value={isPage ? value : value ? '__custom' : ''} onChange={e => onChange(e.target.value === '__custom' ? 'https://' : e.target.value)}>
         <option value="">Без ссылки</option>
-        {ctx.p.pages.map(g => <option key={g.id} value={g.path}>Page: {g.name} ({g.path})</option>)}
-        <option value="__custom">External URL, email or #section…</option>
+        {ctx.p.pages.map(g => <option key={g.id} value={g.path}>Страница: {g.name} ({g.path})</option>)}
+        <option value="__custom">Внешняя ссылка, email или #раздел…</option>
       </select>
       {!isPage && value && <input className="input" value={value} onChange={e => onChange(e.target.value)} placeholder="https://…  mailto:…  #anchor" />}
     </div>
@@ -40,7 +40,7 @@ export function ImageInput({ value, ctx, onChange, path }: { value: string; ctx:
   return (
     <div className="grid gap-1">
       <input className="input" value={value.startsWith('asset:') ? '' : value} placeholder="Ссылка на фото" onChange={e => onChange(e.target.value)} />
-      {value.startsWith('asset:') && <div className="text-[11px] text-violet-300">Using uploaded image {ctx.p.assets.find(a => 'asset:' + a.id === value)?.name ?? '(missing)'}</div>}
+      {value.startsWith('asset:') && <div className="text-[11px] text-violet-300">Загруженное фото: {ctx.p.assets.find(a => 'asset:' + a.id === value)?.name ?? '(missing)'}</div>}
       <div className="flex gap-1">
         <label className="btn cursor-pointer whitespace-nowrap">Загрузить<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onChange('asset:' + await ctx.addAsset(f)) }} /></label>
         {ctx.browse && path && <button className="btn" onClick={() => ctx.browse!(path)}>Выбрать фото</button>}
@@ -68,7 +68,7 @@ export function ListEditor({ f, block, ctx, setProp, onDetail }: { f: Field; blo
       {its.map((it, i) => (
         <details key={i} open={i === 0} className="rounded-md border border-zinc-800 bg-zinc-900/60">
           <summary className="px-2 py-1.5 text-sm cursor-pointer flex items-center justify-between gap-2">
-            <span className="truncate">{block.type === 'free' ? `${it.kind}: ` : ''}{title(it) || `Item ${i + 1}`}</span>
+            <span className="truncate">{block.type === 'free' ? `${it.kind}: ` : ''}{title(it) || `Пункт ${i + 1}`}</span>
             <span className="flex gap-1 text-zinc-400" onClick={e => e.preventDefault()}>
               <button onClick={() => mv(i, -1)} aria-label="Выше">↑</button><button onClick={() => mv(i, 1)} aria-label="Ниже">↓</button>
               <button onClick={() => save([...its.slice(0, i + 1), { ...it }, ...its.slice(i + 1)])} aria-label="Копия">⧉</button>
@@ -83,7 +83,7 @@ export function ListEditor({ f, block, ctx, setProp, onDetail }: { f: Field; blo
       ))}
       {block.type === 'free'
         ? <div className="grid grid-cols-4 gap-1">{(['text', 'image', 'button', 'shape'] as const).map(k => <button key={k} className="btn" onClick={() => save([...its, { ...f.add, kind: k, text: k === 'text' ? 'New text' : k === 'button' ? 'Button' : '', ...(k === 'shape' ? { h: '120', w: '20' } : k === 'image' ? { h: '200', w: '30' } : {}) }])}>+ {k}</button>)}</div>
-        : <button className="btn" onClick={() => save([...its, { ...f.add }])}>+ Add</button>}
+        : <button className="btn" onClick={() => save([...its, { ...f.add }])}>+ Добавить</button>}
     </div>
   )
 }
@@ -97,19 +97,19 @@ export function StyleEditor({ style, set, ctx, sel }: { style: Record<string, st
     <div className="grid gap-2">
       <Sec title="Размер и отступы" open>
         <div className="grid grid-cols-3 gap-2"><Num label="Мин. высота" value={style.h} onChange={v => set('h', v)} /><Num label="Макс. ширина" value={style.w} onChange={v => set('w', v)} /><Num label="Отступ по высоте" value={style.py} onChange={v => set('py', v)} ph="0" /></div>
-        <div className="grid grid-cols-4 gap-2"><Num label="Сверху" value={style.pt} onChange={v => set('pt', v)} ph="0" /><Num label="Снизу" value={style.pb} onChange={v => set('pb', v)} ph="0" /><Num label="Margin ↑" value={style.mt} onChange={v => set('mt', v)} ph="0" /><Num label="Margin ↓" value={style.mb} onChange={v => set('mb', v)} ph="0" /></div>
-        <label className="grid gap-1 text-xs text-zinc-400">Text align{S('align', [['', 'Как обычно'], ['left', 'Слева'], ['center', 'По центру'], ['right', 'Справа']])}</label>
+        <div className="grid grid-cols-4 gap-2"><Num label="Сверху" value={style.pt} onChange={v => set('pt', v)} ph="0" /><Num label="Снизу" value={style.pb} onChange={v => set('pb', v)} ph="0" /><Num label="Снаружи ↑" value={style.mt} onChange={v => set('mt', v)} ph="0" /><Num label="Снаружи ↓" value={style.mb} onChange={v => set('mb', v)} ph="0" /></div>
+        <label className="grid gap-1 text-xs text-zinc-400">Выравнивание{S('align', [['', 'Как обычно'], ['left', 'Слева'], ['center', 'По центру'], ['right', 'Справа']])}</label>
       </Sec>
       <Sec title="Вид">
         <label className="grid gap-1 text-xs text-zinc-400">Цвет фона<ColorInput value={style.bg ?? ''} onChange={v => set('bg', v)} /></label>
         <label className="grid gap-1 text-xs text-zinc-400">Цвет текста<ColorInput value={style.fg ?? ''} onChange={v => set('fg', v)} /></label>
         <label className="grid gap-1 text-xs text-zinc-400">Фото фона<ImageInput value={style.bgimg ?? ''} ctx={ctx} onChange={v => set('bgimg', v)} path="style.bgimg" /></label>
         <div className="grid grid-cols-3 gap-2"><Num label="Затемнить фото %" value={style.overlay} onChange={v => set('overlay', v)} ph="0" /><Num label="Скругление px" value={style.radius} onChange={v => set('radius', v)} ph="0" /><Num label="Прозрачность %" value={style.opacity} onChange={v => set('opacity', v)} ph="100" /></div>
-        <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-xs text-zinc-400">Shadow{S('shadow', [['', 'Нет'], ['sm', 'Маленький'], ['md', 'Средний'], ['lg', 'Большой']])}</label><label className="grid gap-1 text-xs text-zinc-400">Border{S('border', [['', 'Нет'], ['1', 'Тонкая линия']])}</label></div>
+        <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-xs text-zinc-400">Тень{S('shadow', [['', 'Нет'], ['sm', 'Маленький'], ['md', 'Средний'], ['lg', 'Большой']])}</label><label className="grid gap-1 text-xs text-zinc-400">Рамка{S('border', [['', 'Нет'], ['1', 'Тонкая линия']])}</label></div>
       </Sec>
       <Sec title="Телефон и якорь">
-        <label className="grid gap-1 text-xs text-zinc-400">Visibility{S('hide', [['', 'Показывать везде'], ['mobile', 'Скрыть на телефоне'], ['desktop', 'Скрыть на компьютере']])}</label>
-        <label className="grid gap-1 text-xs text-zinc-400">Anchor id (link to it with #{style.anchor || 'name'})<input className="input" value={style.anchor ?? ''} onChange={e => set('anchor', e.target.value.replace(/[^\w-]/g, '').slice(0, 40))} /></label>
+        <label className="grid gap-1 text-xs text-zinc-400">Где показывать{S('hide', [['', 'Показывать везде'], ['mobile', 'Скрыть на телефоне'], ['desktop', 'Скрыть на компьютере']])}</label>
+        <label className="grid gap-1 text-xs text-zinc-400">Якорь для ссылки (#{style.anchor || 'имя'})<input className="input" value={style.anchor ?? ''} onChange={e => set('anchor', e.target.value.replace(/[^\w-]/g, '').slice(0, 40))} /></label>
       </Sec>
       <Sec title="Анимация (смотрите в «Просмотр»)">
         <div className="grid grid-cols-2 gap-2">{S('anim', [['', 'Без анимации'], ...animations.map(a => [a.id, a.name] as [string, string])])}<Num label="" ph="0.6 s" value={style.dur} onChange={v => set('dur', v)} /></div>

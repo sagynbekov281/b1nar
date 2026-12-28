@@ -12,8 +12,7 @@ export const toTrash = (project: Project) => write('vwb-trash', [{ at: Date.now(
 
 export default function Tools({ projects, refresh }: { projects: Project[]; refresh: () => void }) {
   const [panel, setPanel] = useState<'' | 'trash' | 'find'>('')
-  const [query, setQuery] = useState(''), [light, setLight] = useState(() => read('vwb-light', false))
-  useEffect(() => { document.documentElement.classList.toggle('light', light); write('vwb-light', light) }, [light])
+  const [query, setQuery] = useState('')
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); setPanel('find') } if (e.key === 'Escape') setPanel('') }
     window.addEventListener('keydown', key)
@@ -35,9 +34,8 @@ export default function Tools({ projects, refresh }: { projects: Project[]; refr
   }
   return <>
     <div className="flex flex-wrap gap-2 mb-3">
-      <button className="btn" onClick={() => setPanel('find')}>Поиск (Ctrl+K)</button>
+      <button className="btn" onClick={() => setPanel('find')}>Поиск</button>
       <button className="btn" onClick={() => setPanel(panel === 'trash' ? '' : 'trash')}>Корзина и автокопия</button>
-      <button className="btn" onClick={() => setLight(!light)}>{light ? 'Тёмная тема' : 'Светлая тема'}</button>
     </div>
     {panel === 'trash' && <div className="panel border rounded-lg p-3 mb-3 grid gap-2 text-sm">
       {read<Kept[]>('vwb-trash', []).map(x => <div key={x.project.id} className="flex justify-between items-center"><span>{x.project.name} · удалён {new Date(x.at).toLocaleDateString('ru')}</span><button className="btn" onClick={() => void restore(x.project)}>Вернуть</button></div>)}

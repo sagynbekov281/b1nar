@@ -1,8 +1,9 @@
+import BackgroundPicker from './BackgroundPicker'
 import MyTools from './MyTools'
 import EditorTools from './EditorTools'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
-import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import Monaco from '@monaco-editor/react'
 import { components, uid, slug, makeBlocks, readItems, L, navAdd, navRemove, retarget, addDetailPage, mapProps, effective, addLanguage, type BD } from './engine/registry'
@@ -18,7 +19,7 @@ import { ProjectSchema, type Block, type Project } from './engine/config'
 const DEVICES = { Desktop: '100%', Tablet: '768px', Mobile: '390px' } as const
 type Hist = { past: Project[]; present: Project; future: Project[] }
 type Log = { t: string; lvl: 'info' | 'warn' | 'error'; msg: string }
-const GROUPS = ['Basics', 'Cards & lists', 'Shop', 'Social proof', 'Media & forms', 'Layout & custom']
+const GROUPS = [...new Set(Object.values(components).map(c => c.group))]
 const patch = (p: Project, id: string, fn: (b: Block) => Block): Project => {
   const raw = p.pages.flatMap(g => g.blocks).find(b => b.id === id)
   if (raw?.ref && p.shared[raw.ref]) { const nb = fn(effective(p, raw)); return { ...p, shared: { ...p.shared, [raw.ref]: { type: nb.type, props: nb.props, style: nb.style } } } }
@@ -54,6 +55,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
   const [target, setTarget] = useState<{ id: string; path: string } | null>(null)
   const [settings, setSettings] = useState(false)
   const [filter, setFilter] = useState('')
+  const [ltab, setLtab] = useState<'pages' | 'blocks' | 'layers'>('blocks')
   const revRef = useRef(initialRev)
   const skipSave = useRef<Project | null>(null)
   const [conflict, setConflict] = useState<{ rev: number } | null>(null)
@@ -68,6 +70,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
   const rawBlock = page.blocks.find(b => b.id === sel)
   const block = rawBlock ? effective(p, rawBlock) : undefined
   const pagesUsing = block?.ref ? p.pages.filter(g => g.blocks.some(b => b.ref === block.ref)).length : 0
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const [rtab, setRtab] = useState<'content' | 'style'>('content')
   const [dlg, setDlg] = useState<'' | 'publish' | 'inbox' | 'history' | 'share'>('')
 
@@ -239,6 +242,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
       else if (mod && key === 'd' && sel) { ev.preventDefault(); dupBlock(sel) }
       else if (mod && key === 'c' && block) { clip.current = [block.type, block.props, block.style, block.ref]; log('Section copied') }
       else if (mod && key === 'v' && clip.current) { ev.preventDefault(); place(clip.current, 'after') }
+      else if (sel && ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) { ev.preventDefault(); moveBlock(sel, ev.key === 'ArrowUp' ? -1 : 1) }
       else if (sel && (ev.key === 'Delete' || ev.key === 'Backspace')) delBlock(sel)
       else if (ev.key === 'Escape') setSel(undefined)
     }
@@ -281,7 +285,9 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
     if (uniquePages(p).length < p.pages.length) log('Some pages share a path; only the first is exported', 'warn')
     downloadZip(p).then(() => log(`Exported ${Object.keys(files).length} files + ${p.assets.length} images`)).catch(e => log('Export failed: ' + (e as Error).message, 'error'))
   }
-  const preview = () => window.open(URL.createObjectURL(new Blob([previewSite(p, { origin: location.origin })], { type: 'text/html' })))
+  const [hint, setHint] = useState(() => localStorage.getItem('binar-hint') !== 'off')
+  const [previewHtml, setPreviewHtml] = useState(''), [previewPhone, setPreviewPhone] = useState(false)
+  const preview = () => setPreviewHtml(previewSite(p, { origin: location.origin }))
   const tab = (k: typeof panel, label: string) => <button className={`px-3 py-1 text-xs rounded ${panel === k ? 'bg-violet-600/30' : 'hover:bg-zinc-800'}`} onClick={() => setPanel(panel === k ? '' : k)}>{label}</button>
   const isHome = p.pages[0].id === page.id
   const dw = DEVICES[device]
@@ -297,11 +303,8 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
         <div className="flex gap-1 mx-auto items-center">{(Object.keys(DEVICES) as (keyof typeof DEVICES)[]).map(d => <button key={d} className={d === device ? 'btn-primary' : 'btn'} onClick={() => setDevice(d)}>{{ Desktop: 'Компьютер', Tablet: 'Планшет', Mobile: 'Телефон' }[d]}</button>)}
           <select className="input w-20" value={zoom} onChange={e => setZoom(Number(e.target.value))} aria-label="Масштаб"><option value={1}>100%</option><option value={0.75}>75%</option><option value={0.5}>50%</option></select></div>
         <button className="btn" onClick={() => setSettings(true)}>Настройки</button>
-        <button className="btn" onClick={() => window.dispatchEvent(new Event('vwb-chat'))}>Чаты</button>
-        <EditorTools p={p} page={page} commit={commit} onAdd={t => place([t], 'after')} />
-        <button className="btn" onClick={() => setDlg('inbox')}>Заявки</button>
         <button className="btn" onClick={preview}>Просмотр</button>
-        <details className="relative"><summary className="btn list-none cursor-pointer" aria-label="Ещё">⋯</summary><div className="panel border rounded-lg p-2 absolute right-0 z-50 grid gap-1 w-64"><MyTools p={p} page={page} commit={commit} /><button className="btn" onClick={() => downloadJson(p)} title="Сохранить проект в файл">Файл проекта</button><button className="btn" onClick={() => setDlg('share')}>Доступ</button><button className="btn" onClick={() => setDlg('history')}>История</button></div></details>
+        <details className="relative"><summary className="btn list-none cursor-pointer" aria-label="Ещё">⋯ Ещё</summary><div className="panel border rounded-lg p-2 absolute right-0 z-50 grid gap-1 w-64 max-h-[75vh] overflow-auto"><button className="btn" onClick={() => window.dispatchEvent(new Event('vwb-chat'))}>Чаты</button><EditorTools p={p} page={page} commit={commit} onAdd={t => place([t], 'after')} /><button className="btn" onClick={() => setDlg('inbox')}>Заявки</button><BackgroundPicker p={p} change={commit} /><MyTools p={p} page={page} commit={commit} /><button className="btn" onClick={() => downloadJson(p)} title="Сохранить проект в файл">Файл проекта</button><button className="btn" onClick={() => setDlg('share')}>Доступ</button><button className="btn" onClick={() => setDlg('history')}>История</button></div></details>
         {role === 'owner' && <button className="btn-primary" onClick={() => setDlg('publish')}>Опубликовать</button>}
         {others.map(o => <span key={o} title={o + ' is editing'} className="h-7 w-7 rounded-full bg-violet-600 text-xs flex items-center justify-center">{o[0].toUpperCase()}</span>)}
         <span className="text-xs text-zinc-500 w-28 text-right">{status === 'saved' ? 'Сохранено' : status === 'saving' ? 'Сохраняем…' : 'Не сохранено: проверьте сервер'}</span>
@@ -309,12 +312,13 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
       </header>
       <div className="editor-columns grid min-h-0">
         <aside className="editor-panel panel border-r p-3 overflow-auto grid content-start gap-4">
-          <div><div className="flex items-center justify-between mb-2"><h2 className="text-xs text-zinc-500">Страницы</h2><button className="text-xs text-violet-300" onClick={addPage}>+ Добавить</button></div>
+          <div className="grid grid-cols-3 gap-1">{([['pages', 'Страницы'], ['blocks', 'Добавить'], ['layers', 'Структура']] as const).map(([k, l]) => <button key={k} className={`${ltab === k ? 'btn-primary' : 'btn'} !px-1 !text-xs`} onClick={() => setLtab(k)}>{l}</button>)}</div>
+          <div hidden={ltab !== 'pages'}><div className="flex items-center justify-between mb-2"><h2 className="text-xs text-zinc-500">Страницы</h2><button className="text-xs text-violet-300" onClick={addPage}>+ Добавить</button></div>
             <div className="grid gap-1">{p.pages.map(g => <button key={g.id} className={`text-left text-sm px-2 py-1.5 rounded-md truncate ${g.id === page.id ? 'bg-violet-600/30' : 'bg-zinc-900'}`} onClick={() => { setPageId(g.id); setSel(undefined) }}>{g.name} <span className="text-zinc-500">{g.path}</span></button>)}</div></div>
-          <div><h2 className="text-xs text-zinc-500 mb-1">Блоки</h2><input className="input mb-2" placeholder="Поиск…" value={filter} onChange={e => setFilter(e.target.value)} /><p className="text-[11px] text-zinc-600 mb-2">Перетащите на страницу или нажмите, чтобы добавить после выбранного блока.</p>
+          <div hidden={ltab !== 'blocks'}><h2 className="text-xs text-zinc-500 mb-1">Блоки</h2><input className="input mb-2" placeholder="Поиск…" value={filter} onChange={e => setFilter(e.target.value)} /><p className="text-[11px] text-zinc-600 mb-2">Перетащите на страницу или нажмите, чтобы добавить после выбранного блока.</p>
             {GROUPS.map(gr => { const list = Object.entries(components).filter(([, c]) => c.group === gr && (c.label + c.hint).toLowerCase().includes(filter.toLowerCase())); return list.length ? <div key={gr} className="mb-2"><div className="text-[11px] text-zinc-600 mb-1">{gr}</div><div className="grid grid-cols-2 gap-1">{list.map(([t, c]) => <button key={t} title={c.hint} className="btn text-left touch-none cursor-grab" onPointerDown={palDown(t)} onPointerMove={palMove} onPointerUp={palUp}>{c.label}</button>)}</div></div> : null })}</div>
-          <div><h2 className="text-xs text-zinc-500 mb-2">Слои</h2>
-            <DndContext collisionDetection={closestCenter} onDragEnd={onDrag}>
+          <div hidden={ltab !== 'layers'}><h2 className="text-xs text-zinc-500 mb-2">Перетащите ⠿, чтобы поменять порядок</h2>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>
               <SortableContext items={page.blocks.map(b => b.id)} strategy={verticalListSortingStrategy}>
                 <div className="grid gap-1">{page.blocks.map(b => <Row key={b.id} b={b} active={b.id === sel} onSel={() => setSel(b.id)} onDup={() => dupBlock(b.id)} onDel={() => delBlock(b.id)} />)}</div>
               </SortableContext>
@@ -324,15 +328,19 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
           <div style={{ width: dw === '100%' ? '100%' : `${parseInt(dw) * zoom}px`, height: '100%', position: 'relative' }}>
             <iframe ref={frame} title="canvas" srcDoc={SHELL} onLoad={() => setReady(true)} style={{ position: 'absolute', top: 0, left: 0, width: dw === '100%' ? `${100 / zoom}%` : dw, height: `${100 / zoom}%`, transform: `scale(${zoom})`, transformOrigin: 'top left', backgroundColor: p.theme.bg }} className="rounded-lg border border-zinc-800" />
           </div>
-          {conflict && <div className="absolute top-2 inset-x-4 z-10 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-100 text-sm px-4 py-2 flex items-center gap-3 flex-wrap">Кто-то другой изменил этот проект.<button className="btn" onClick={loadTheirs}>Load their version (Undo brings yours back)</button><button className="btn" onClick={keepMine}>Оставить мои</button></div>}
+          {hint && <div className="absolute bottom-3 inset-x-3 z-10 panel border border-violet-500/40 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-x-5 gap-y-1 shadow-xl">
+            <span><b className="text-violet-300">1.</b> Нажмите на блок, чтобы изменить его справа</span><span><b className="text-violet-300">2.</b> Новые блоки добавляются слева</span><span><b className="text-violet-300">3.</b> «Просмотр» покажет сайт, «Опубликовать» выложит его</span>
+            <button className="btn-primary ml-auto" onClick={() => { setHint(false); localStorage.setItem('binar-hint', 'off') }}>Понятно</button></div>}
+          {conflict && <div className="absolute top-2 inset-x-4 z-10 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-100 text-sm px-4 py-2 flex items-center gap-3 flex-wrap">Кто-то другой изменил этот проект.<button className="btn" onClick={loadTheirs}>Загрузить их версию (свою вернёт «Отменить»)</button><button className="btn" onClick={keepMine}>Оставить мои</button></div>}
           {toast && <div className="absolute bottom-4 left-1/2 -translate-x-1/2 panel border rounded-lg px-4 py-2 text-sm shadow-xl flex items-center gap-3">{toast.msg}{toast.page && <button className="btn-primary" onClick={() => { setPageId(toast.page!); setSel(undefined); setToast(null) }}>Открыть</button>}</div>}
         </main>
         <aside className="editor-panel panel border-l p-3 overflow-auto grid content-start gap-3">
           {block ? <>
             <div className="flex items-center justify-between"><h2 className="text-sm font-medium">{components[block.type]?.label}</h2><button className="text-xs text-red-400" onClick={() => delBlock(block.id)}>Удалить</button></div>
-            {block.ref ? <div className="rounded-md bg-violet-600/15 border border-violet-500/40 p-2 text-xs grid gap-1"><span>Shared section: edits change it on {pagesUsing} page{pagesUsing === 1 ? '' : 's'}.</span><button className="btn w-fit" onClick={() => unlink(block)}>Отвязать (менять только здесь)</button></div>
+            <div className="grid grid-cols-3 gap-1"><button className="btn" onClick={() => moveBlock(block.id, -1)}>↑ Выше</button><button className="btn" onClick={() => moveBlock(block.id, 1)}>↓ Ниже</button><button className="btn" onClick={() => dupBlock(block.id)}>⧉ Копия</button></div>
+            {block.ref ? <div className="rounded-md bg-violet-600/15 border border-violet-500/40 p-2 text-xs grid gap-1"><span>Общий блок: изменения видны на страницах: {pagesUsing}.</span><button className="btn w-fit" onClick={() => unlink(block)}>Отвязать (менять только здесь)</button></div>
               : ['navbar', 'footer', 'banner'].includes(block.type) && p.pages.length > 1 ? <button className="btn w-fit text-xs" onClick={() => share(block)} title="Identical sections on other pages are linked too">Общий для всех страниц</button> : null}
-            <div className="flex gap-1">{(['content', 'style'] as const).map(t => <button key={t} className={`flex-1 ${rtab === t ? 'btn-primary' : 'btn'}`} onClick={() => setRtab(t)}>{t === 'content' ? 'Content' : 'Style'}</button>)}</div>
+            <div className="flex gap-1">{(['content', 'style'] as const).map(t => <button key={t} className={`flex-1 ${rtab === t ? 'btn-primary' : 'btn'}`} onClick={() => setRtab(t)}>{t === 'content' ? 'Содержимое' : 'Оформление'}</button>)}</div>
             {rtab === 'content' ? <div className="grid gap-3">
               {components[block.type]?.fields.map(f => f.t === 'list'
                 ? <div key={f.k} className="grid gap-1"><span className="text-xs text-zinc-400">{f.l}</span><ListEditor f={f} block={block} ctx={ctx} setProp={setProp} onDetail={makeDetail} /></div>
@@ -343,7 +351,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
             </div> : <StyleEditor style={block.style} set={setStyle} ctx={ctx} sel={block.id} />}
           </> : <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Страница</h2>
             <label className="grid gap-1 text-xs text-zinc-400">Название в меню<input className="input" value={page.name} onChange={e => setPage('name', e.target.value)} /></label>
-            <label className="grid gap-1 text-xs text-zinc-400">Адрес{isHome ? ' (home page)' : ''}<input key={page.id + page.path} className="input" disabled={isHome} defaultValue={page.path} onBlur={e => repath(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} /></label>
+            <label className="grid gap-1 text-xs text-zinc-400">Адрес{isHome ? ' (главная)' : ''}<input key={page.id + page.path} className="input" disabled={isHome} defaultValue={page.path} onBlur={e => repath(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} /></label>
             <label className="grid gap-1 text-xs text-zinc-400">Заголовок для поиска<input className="input" value={page.title} placeholder={page.name} onChange={e => setPage('title', e.target.value)} /></label>
             <label className="grid gap-1 text-xs text-zinc-400">Описание для поиска<textarea className="input h-16" value={page.description} onChange={e => setPage('description', e.target.value)} /></label>
             <div className="flex gap-1"><button className="btn flex-1" onClick={dupPage}>Копия</button><button className="btn" disabled={isHome} onClick={() => movePage(-1)}>↑</button><button className="btn" disabled={isHome} onClick={() => movePage(1)}>↓</button><button className="btn flex-1" disabled={p.pages.length < 2} onClick={delPage}>Удалить</button></div>
@@ -351,7 +359,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
         </aside>
       </div>
       <section className="editor-dock panel border-t">
-        <div className="flex gap-1 px-2 py-1">{tab('photos', `Photos (${p.assets.length})`)}{tab('code', `Code${edited.length ? ' ✎' : ''}`)}{tab('console', `Console${logs.some(l => l.lvl === 'error') ? ' ●' : ''}`)}</div>
+        <div className="flex gap-1 px-2 py-1">{tab('photos', `Фото (${p.assets.length})`)}{tab('code', `Код${edited.length ? ' ✎' : ''}`)}{tab('console', `Консоль${logs.some(l => l.lvl === 'error') ? ' ●' : ''}`)}</div>
         {panel === 'photos' && <PhotosPanel p={p} target={targetLabel} onApply={applyPhoto} onUpload={upload} onDelete={id => commit(q => ({ ...q, assets: q.assets.filter(x => x.id !== id) }))} />}
         {panel === 'code' && (
           <div className="h-72 grid grid-cols-[230px_1fr] border-t border-zinc-800">
@@ -363,6 +371,10 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
           </div>)}
         {panel === 'console' && <div className="h-48 overflow-auto border-t border-zinc-800 p-2 font-mono text-xs grid content-start gap-0.5">{logs.length === 0 && <span className="text-zinc-500">No messages yet. Saves, exports and preview errors appear here.</span>}{logs.map((l, i) => <div key={i} className={l.lvl === 'error' ? 'text-red-400' : l.lvl === 'warn' ? 'text-amber-300' : 'text-zinc-400'}>{l.t} {l.msg}</div>)}</div>}
       </section>
+      {previewHtml && <div className="fixed inset-0 z-[60] bg-zinc-950 flex flex-col">
+        <div className="flex justify-center gap-2 p-2"><button className={previewPhone ? 'btn' : 'btn-primary'} onClick={() => setPreviewPhone(false)}>Компьютер</button><button className={previewPhone ? 'btn-primary' : 'btn'} onClick={() => setPreviewPhone(true)}>Телефон</button><button className="btn" onClick={() => setPreviewHtml('')}>Закрыть просмотр</button></div>
+        <iframe title="Просмотр сайта" srcDoc={previewHtml} sandbox="allow-scripts" className="flex-1 mx-auto bg-white" style={{ width: previewPhone ? 390 : '100%', maxWidth: '100%' }} />
+      </div>}
       {dlg === 'publish' && <PublishDialog p={p} onClose={() => setDlg('')} log={log} />}
       {dlg === 'share' && <ShareDialog p={p} role={role} onClose={() => setDlg('')} />}
       {dlg === 'inbox' && <InboxDialog p={p} onClose={() => setDlg('')} />}

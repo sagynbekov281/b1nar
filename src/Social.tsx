@@ -177,7 +177,7 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
         {state?.requests.map(r => <div key={r.id} className="flex items-center gap-1 bg-[#232428] rounded p-2"><span className="flex-1">{r.nick} хочет дружить</span><button className={round} onClick={() => run(api('/answer', { id: r.id, accept: true }))}>✓</button><button className={round} onClick={() => run(api('/answer', { id: r.id, accept: false }))}>✕</button></div>)}
         <div className="chat-direct-heading">
           <p>ЛИЧНЫЕ СООБЩЕНИЯ</p>
-          <div className="flex gap-1"><button className="chat-list-action" title="Создать группу" aria-label="Создать группу" onClick={newGroup}>＋</button><button className="chat-list-action" title="Добавить друга" aria-label="Добавить друга" onClick={addFriend}>♙</button></div>
+          <div className="flex gap-1"><button className="chat-list-action" title="Создать группу" aria-label="Создать группу" onClick={newGroup}>+ Группа</button><button className="chat-list-action" title="Добавить друга" aria-label="Добавить друга" onClick={addFriend}>+ Друг</button></div>
         </div>
         {directs.map(c => <button key={c.id} className={row(c.id === chatId)} onClick={() => pick(c.id)}>{bubble(c.name, 'w-8 h-8')}<span className="flex-1 truncate">{c.name}</span>{unread[c.id] ? <b className="bg-red-600 text-white rounded-full px-2">{unread[c.id]}</b> : null}</button>)}
         {groups.length > 0 && <p className="text-xs text-zinc-400 mt-4 mb-1">ГРУППЫ</p>}
@@ -188,8 +188,8 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
     <main className="flex-1 flex flex-col min-h-0 min-w-0">
       <div className="h-12 shrink-0 border-b border-black/30 px-4 flex items-center gap-2 font-semibold">
         <span className="flex-1 truncate">{chat ? `${chat.group ? '# ' : '@ '}${chat.name}` : 'Выберите чат'}</span>
-        {chat && <button className={round} title="Участники и друзья" onClick={() => setPanel(!panel)}>👥</button>}
-        {chat?.group && <button className={round} title="Выйти из группы" onClick={() => { if (window.confirm('Выйти из группы?')) { run(api(`/chats/${chat.id}/leave`, {})); setChatId('') } }}>⎋</button>}
+        {chat && <button className="chat-text-action" title="Участники и друзья" onClick={() => setPanel(!panel)}>👥 Участники</button>}
+        {chat?.group && <button className="chat-text-action" title="Выйти из группы" onClick={() => { if (window.confirm('Выйти из группы?')) { run(api(`/chats/${chat.id}/leave`, {})); setChatId('') } }}>Выйти из группы</button>}
       </div>
       {error && <p className="p-4">{error}</p>}
       {chat ? <>
@@ -213,9 +213,10 @@ export default function Social({ embedded = false, onClose }: { embedded?: boole
         {typing && <p className="px-4 text-xs text-zinc-400">{typing} печатает…</p>}
         {projects && <div className="px-4 pb-2 flex flex-wrap gap-2">{projects.length ? projects.map(p => <button key={p.id} className="btn" onClick={() => shareProject(p)}>{p.name}</button>) : 'Проектов нет'}</div>}
         <div className="mx-4 mb-4 rounded-lg bg-[#383a40] flex items-center gap-2 px-3 py-2">
-          <label className={round + ' cursor-pointer'} title="Файл">+<input type="file" hidden onChange={e => { attach(e.target.files?.[0]); e.target.value = '' }} /></label>
+          <label className="chat-text-action cursor-pointer" title="Файл до 5 МБ">📎 Файл<input type="file" hidden onChange={e => { attach(e.target.files?.[0]); e.target.value = '' }} /></label>
           <input className="flex-1 min-w-0 bg-transparent outline-none py-1" placeholder={`Написать ${chat.group ? '#' : '@'}${chat.name}`} value={text} onChange={e => { setText(e.target.value); if (Date.now() - typed.current > 2000) { typed.current = Date.now(); void api(`/chats/${chatId}/typing`, {}).catch(() => {}) } }} onKeyDown={e => { if (e.key === 'Enter') send() }} />
-          <button className={round} title="Отправить проект" onClick={listProjectsToggle}>🗂</button>
+          <button className="chat-text-action" title="Отправить свой проект" onClick={listProjectsToggle}>🗂 Проект</button>
+          <button className="chat-text-action" onClick={() => send()}>Отправить</button>
         </div>
       </> : <div className="flex-1 overflow-auto p-6 max-w-md w-full mx-auto">{people('ДРУЗЬЯ', state?.friends ?? [])}</div>}
     </main>
