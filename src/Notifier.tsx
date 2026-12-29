@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiUrl } from './api'
+import { chatApi } from './chatApi'
 
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` })
 type Toast = { nick: string; text: string }
@@ -13,6 +14,10 @@ export default function Notifier() {
     if (!navigator.userAgent.includes('Electron')) return
     const stop = new AbortController()
     let timer = 0
+    let unread = 0
+    const seen = () => { if (document.querySelector('.chat-platform')) { unread = 0; document.title = 'BINAR' } }
+    window.addEventListener('focus', seen)
+    document.addEventListener('click', seen)
     const listen = async () => {
       while (!stop.signal.aborted) {
         try {
@@ -27,6 +32,13 @@ export default function Notifier() {
               const parts = (buffer + value).split('\n\n'); buffer = parts.pop()!
               for (const part of parts.filter(x => x.startsWith('data: '))) {
                 const e = JSON.parse(part.slice(6))
+                if (e.type === 'mention') {
+                  setToast({ nick: e.nick + ' отметил вас', text: e.text })
+                  if (window.Notification?.permission === 'granted') new Notification(e.nick + ' отметил вас', { body: e.text }).onclick = open
+                  continue
+                }
+                // Unread messages in the window title; the desktop app puts a badge on its taskbar icon
+                if (e.type === 'message' && e.from !== me.me.id && (!document.hasFocus() || !document.querySelector('.chat-platform'))) document.title = `(${++unread}) BINAR`
                 // The open chat screen notifies by itself
                 if (document.querySelector('.chat-platform')) continue
                 const msg = e.type === 'message' && e.from !== me.me.id ? { nick: e.nick, text: e.text }
@@ -42,7 +54,26 @@ export default function Notifier() {
       }
     }
     void listen()
-    return () => { stop.abort(); clearTimeout(timer) }
+    return () => { stop.abort(); clearTimeout(timer); window.removeEventListener('focus', seen); document.removeEventListener('click', seen) }
+  }, [])
+
+  // A day before the deadline, once a day for each task
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const list = await chatApi<{ id: string; title: string; due: string; group: string }[]>('/due')
+        const today = new Date().toDateString()
+        for (const task of list) {
+          if (localStorage.getItem('binar-due-' + task.id) === today) continue
+          localStorage.setItem('binar-due-' + task.id, today)
+          const text = `${task.title} · срок ${task.due.split('-').reverse().join('.')}`
+          setToast({ nick: 'Напоминание: ' + task.group, text })
+          if (window.Notification?.permission === 'granted') new Notification('Напоминание: ' + task.group, { body: text })
+        }
+      } catch { /* not signed in or offline */ }
+    }
+    const first = window.setTimeout(() => void check(), 8000), every = window.setInterval(() => void check(), 30 * 60_000)
+    return () => { clearTimeout(first); clearInterval(every) }
   }, [])
 
   if (!toast) return null
