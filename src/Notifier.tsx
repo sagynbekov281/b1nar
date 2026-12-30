@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiUrl } from './api'
+import { quiet } from './quiet'
 import { chatApi } from './chatApi'
 
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('vwb_token') ?? ''}` })
@@ -33,8 +34,8 @@ export default function Notifier() {
               for (const part of parts.filter(x => x.startsWith('data: '))) {
                 const e = JSON.parse(part.slice(6))
                 if (e.type === 'mention') {
-                  setToast({ nick: e.nick + ' отметил вас', text: e.text })
-                  if (window.Notification?.permission === 'granted') new Notification(e.nick + ' отметил вас', { body: e.text }).onclick = open
+                  if (!quiet()) setToast({ nick: e.nick + ' отметил вас', text: e.text })
+                  if (!quiet() && window.Notification?.permission === 'granted') new Notification(e.nick + ' отметил вас', { body: e.text }).onclick = open
                   continue
                 }
                 // Unread messages in the window title; the desktop app puts a badge on its taskbar icon
@@ -44,8 +45,9 @@ export default function Notifier() {
                 const msg = e.type === 'message' && e.from !== me.me.id ? { nick: e.nick, text: e.text }
                   : e.type === 'request' ? { nick: e.from, text: 'Заявка в друзья' } : null
                 if (!msg) continue
+                if (quiet()) continue
                 setToast(msg); clearTimeout(timer); timer = window.setTimeout(() => setToast(null), 7000)
-                if (window.Notification?.permission === 'granted') new Notification(msg.nick, { body: msg.text, icon: '/logo.png' }).onclick = open
+                if (!quiet() && window.Notification?.permission === 'granted') new Notification(msg.nick, { body: msg.text, icon: '/logo.png' }).onclick = open
               }
             }
           }
@@ -61,6 +63,7 @@ export default function Notifier() {
   useEffect(() => {
     const check = async () => {
       try {
+        if (quiet()) return
         const list = await chatApi<{ id: string; title: string; due: string; group: string }[]>('/due')
         const today = new Date().toDateString()
         for (const task of list) {
@@ -68,7 +71,7 @@ export default function Notifier() {
           localStorage.setItem('binar-due-' + task.id, today)
           const text = `${task.title} · срок ${task.due.split('-').reverse().join('.')}`
           setToast({ nick: 'Напоминание: ' + task.group, text })
-          if (window.Notification?.permission === 'granted') new Notification('Напоминание: ' + task.group, { body: text })
+          if (!quiet() && window.Notification?.permission === 'granted') new Notification('Напоминание: ' + task.group, { body: text })
         }
       } catch { /* not signed in or offline */ }
     }

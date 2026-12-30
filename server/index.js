@@ -1,3 +1,4 @@
+import { registerReview } from './review.js'
 import { registerReset } from './reset.js'
 import { registerSocial } from './social.js'
 import 'express-async-errors'
@@ -143,6 +144,7 @@ app.post('/api/guest', (_req, res) => {
 app.get('/api/profile', auth, (req, res) => res.json({ guest: req.guest, email: req.guest ? null : req.email }))
 
 const social = await registerSocial(app, auth)
+await registerReview(app, auth, store)
 registerReset(app, store)
 
 app.post('/api/register', async (req, res) => {

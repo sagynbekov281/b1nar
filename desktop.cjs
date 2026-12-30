@@ -1,124 +1,41 @@
+// BINAR for Windows: a window to the shared server
+const { app, BrowserWindow, shell } = require('electron')
 
-const { app, BrowserWindow, dialog, shell } = require('electron')
-const crypto = require('node:crypto')
-const fs = require('node:fs')
-const path = require('node:path')
+// Put the address of your server here, without a slash at the end
+const SERVER_URL = 'https://ВАШ-АДРЕС.onrender.com'
 
-let win
-let server
+const offline = `<!doctype html><meta charset="utf-8">
+<body style="margin:0;height:100vh;display:grid;place-items:center;text-align:center;background:#0d0a19;color:#f4f2fa;font-family:system-ui">
+<div><h2>Нет связи с сервером</h2><p>Проверьте интернет.</p>
+<a href="${SERVER_URL}" style="color:#b39dff">Повторить</a></div></body>`
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit()
-} else {
-  app.setName('vwb-studio')
-
-  app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore()
-      win.focus()
-    }
-  })
-
-  app.whenReady()
-    .then(openApp)
-    .catch(error => {
-      console.error('VWB startup error:', error)
-      dialog.showErrorBox(
-        'VWB Studio не запустился',
-        error.stack || error.message
-      )
-      app.quit()
-    })
-}
-
-async function openApp() {
-  let url = process.env.VWB_URL
-
-  if (!url) {
-    const userData = app.getPath('userData')
-    const dataDir = path.join(userData, 'data')
-
-    fs.mkdirSync(dataDir, { recursive: true })
-
-    process.env.NODE_ENV = 'production'
-    process.env.STORAGE = 'file'
-    process.env.VWB_DATA_DIR = dataDir
-    process.env.VWB_HOST = '127.0.0.1'
-    process.env.PORT = process.env.VWB_PORT || '38171'
-    process.env.JWT_SECRET = getSecret(
-      path.join(userData, 'jwt-secret')
-    )
-
-    const { server: localServer } = await import('./server/index.js')
-    server = localServer
-
-    if (!server.listening) {
-      await new Promise((resolve, reject) => {
-        server.once('listening', resolve)
-        server.once('error', reject)
-      })
-    }
-
-    const address = server.address()
-
-    if (!address || typeof address === 'string') {
-      throw new Error('Локальный сервер не получил сетевой адрес.')
-    }
-
-    url = `http://127.0.0.1:${address.port}`
-  }
-
-  win = new BrowserWindow({
-    width: 1300,
-    height: 850,
-    minWidth: 860,
-    minHeight: 600,
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  })
-
-  win.webContents.setWindowOpenHandler(({ url: link }) => {
-    if (/^https?:\/\//i.test(link)) {
-      shell.openExternal(link)
-    }
-
+function createWindow() {
+  const window = new BrowserWindow({ width: 1366, height: 850, minWidth: 900, minHeight: 600, backgroundColor: '#0d0a19', autoHideMenuBar: true, title: 'BINAR' })
+  // Links to other sites open in the usual browser
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
-
-  win.once('ready-to-show', () => win.show())
-
-  win.webContents.on('did-fail-load', (_event, code, description, url) => {
-    console.error('Page load failed:', code, description, url)
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(SERVER_URL + '/') && url !== SERVER_URL) {
+      event.preventDefault()
+      if (/^https?:/.test(url)) shell.openExternal(url)
+    }
   })
-
-  await win.loadURL(url)
+  window.webContents.on('did-fail-load', (_event, code, _text, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(offline))
+  })
+  window.loadURL(SERVER_URL)
 }
 
-function getSecret(file) {
-  try {
-    return fs.readFileSync(file, 'utf8')
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-
-    const secret = crypto.randomBytes(48).toString('hex')
-
-    fs.writeFileSync(file, secret, { flag: 'wx' })
-
-    return secret
-  }
+// Only one copy of the app at a time
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows()
+    if (window) { if (window.isMinimized()) window.restore(); window.focus() }
+  })
+  require('./updater.cjs')
+  app.whenReady().then(createWindow)
+  app.on('window-all-closed', () => app.quit())
 }
-
-app.on('before-quit', () => {
-  if (server?.listening) {
-    server.close()
-  }
-})
-
-app.on('window-all-closed', () => {
-  app.quit()
-})
-require('./updater.cjs')

@@ -1,3 +1,4 @@
+import { quiet } from './quiet'
   import { apiUrl, listProjects, saveProject } from './api'
   import { ProjectSchema, type Project } from './engine/config'
   import { useCallback, useEffect, useRef, useState } from 'react'
@@ -52,7 +53,7 @@
     const refresh = useCallback(async () => { try { setState(await api<State>('/me')); setError('') } catch (e) { setState(null); setError((e as Error).message) } }, [])
     const load = useCallback(async (id: string) => { if (id) setMessages(await api<Msg[]>(`/chats/${id}`)) }, [])
     const run = (p: Promise<unknown>) => { p.then(() => refresh()).catch(e => window.alert((e as Error).message)) }
-    const notify = (title: string, body: string) => { if (window.Notification?.permission === 'granted') new Notification(title, { body }) }
+    const notify = (title: string, body: string) => { if (!quiet() && window.Notification?.permission === 'granted') new Notification(title, { body }) }
 
     useEffect(() => { if (open) void refresh() }, [open, refresh])
     const [panel, setPanel] = useState(false)
@@ -160,7 +161,7 @@
     const row = (active: boolean) => `flex items-center gap-2 text-left rounded-lg px-2 py-1.5 ${active ? 'bg-violet-600/20 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'}`
     const round = 'w-8 h-8 rounded-full bg-[#292733] hover:bg-violet-700 grid place-items-center'
     const listProjectsToggle = () => { if (projects) setProjects(null); else listProjects().then(l => setProjects(l.flatMap(x => { const r = ProjectSchema.safeParse(x.data); return r.success ? [r.data] : [] }))).catch(e => window.alert((e as Error).message)) }
-    const people = (title: string, list: Person[]) => list.length > 0 && <div className="mb-4"><p className="text-xs text-zinc-400 mb-1">{title} — {list.length}</p>{list.map(f => <button key={f.id} className={row(false) + ' w-full'} onClick={() => setProfile(f)}>{bubble(f.nick, 'w-8 h-8')}<span className="flex-1">{f.nick}</span><span style={{ color: f.online ? '#23a55a' : '#80848e' }}>●</span></button>)}</div>
+    const people = (title: string, list: Person[]) => list.length > 0 && <div className="mb-4"><p className="text-xs text-zinc-400 mb-1">{title} — {list.length}</p>{list.map(f => <button key={f.id} className={row(false) + ' w-full'} onClick={() => setProfile(f)}>{bubble(f.nick, 'w-8 h-8')}<span className="flex-1">{f.nick}{(f as { busy?: boolean }).busy && <small className="ml-2 text-amber-300">занят</small>}</span><span style={{ color: f.online ? '#23a55a' : '#80848e' }}>●</span></button>)}</div>
     return <div className={`chat-platform ${embedded ? 'chat-embedded' : 'fixed inset-0 z-50'} bg-[#111117] text-zinc-100 text-sm flex`}>
       <nav className="w-[72px] shrink-0 bg-[#101016] border-r border-white/5 flex flex-col items-center gap-2 py-3 overflow-auto">
         <button className={rail(false)} title="На главную" onClick={close}>←</button>

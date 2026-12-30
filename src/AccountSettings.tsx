@@ -1,3 +1,4 @@
+import QuietSettings from './QuietSettings'
 import { useState } from 'react'
 import { isLight, setLight } from './theme'
 import ResetPassword from './ResetPassword'
@@ -13,6 +14,7 @@ export default function AccountSettings({ email }: { email: string | null }) {
     <h2 className="font-semibold mb-2">Настройки</h2>
     {row('Тема', light ? 'Сейчас светлая' : 'Сейчас тёмная', <button className="btn" onClick={() => { setLight(!light); set(!light) }}>{light ? 'Включить тёмную' : 'Включить светлую'}</button>)}
     {row('Уведомления о сообщениях', notify === 'granted' ? 'Включены' : notify === 'denied' ? 'Запрещены в настройках браузера' : 'Выключены', <button className="btn" disabled={notify !== 'default'} onClick={() => void window.Notification.requestPermission().then(setNotify)}>Включить</button>)}
+    <QuietSettings />
     {row('Горячие клавиши', 'Список сочетаний', <button className="btn" onClick={() => setDialog('keys')}>Открыть</button>)}
     {row('Пароль', email ? 'Смена по коду из письма' : 'Сначала войдите в аккаунт', <button className="btn" disabled={!email} onClick={() => setDialog('password')}>Сменить</button>)}
     {row('Заставка BINAR', 'Показать ещё раз', <button className="btn" onClick={() => { sessionStorage.removeItem('binar-intro'); window.location.reload() }}>Показать</button>)}

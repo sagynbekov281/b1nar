@@ -23,6 +23,11 @@ export async function registerSocial(app, auth) {
     if (chat) store(chat.id, chat)
     else store('main', { users: db.users, requests: db.requests, friends: db.friends, tasks: db.tasks, feed: db.feed, notes: db.notes })
   }
+  // Similar nicknames count as the same: case, separators and look-alike letters are ignored
+  const skeleton = n => String(n).toLowerCase().replace(/[_.\-]/g, '').replace(/[аеорсхукмтв0i1]/g, c => ({ 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'х': 'x', 'у': 'y', 'к': 'k', 'м': 'm', 'т': 't', 'в': 'b', '0': 'o', i: 'l', 1: 'l' })[c])
+  const pending = new Set()
+  const nickValid = n => /^[\p{L}\p{N}_.-]{3,24}$/u.test(n) && skeleton(n).length >= 3
+  const nickTaken = (n, except) => pending.has(skeleton(n)) || Object.entries(db.users).some(([id, x]) => id !== except && skeleton(x.nick) === skeleton(n))
   const online = new Map()
   const push = (uids, event) => uids.forEach(u => online.get(u)?.forEach(res => res.write(`data: ${JSON.stringify(event)}\n\n`)))
   const name = uid => db.users[uid]?.nick ?? '?'
@@ -50,8 +55,13 @@ export async function registerSocial(app, auth) {
   app.post('/api/social/profile', ...member, (req, res) => {
     const nick = String(req.body.nick ?? '').trim(), about = String(req.body.about ?? '').slice(0, 200)
     if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(nick)) return res.status(400).json({ error: 'Никнейм: 3–24 буквы, цифры, _ . -' })
-    if (Object.entries(db.users).some(([id, x]) => id !== req.uid && x.nick.toLowerCase() === nick.toLowerCase())) return res.status(409).json({ error: 'Никнейм занят' })
+    if (db.users[req.uid]?.nick !== nick && nickTaken(nick, req.uid)) return res.status(409).json({ error: 'Такой или похожий никнейм уже занят' })
     db.users[req.uid] = { nick, about }; save(); res.json(person(req.uid))
+  })
+  app.get('/api/social/search', ...named, (req, res) => {
+    const q = skeleton(String(req.query.q ?? '').trim().slice(0, 24))
+    if (q.length < 2) return res.json([])
+    res.json(Object.keys(db.users).filter(id => id !== req.uid && skeleton(db.users[id].nick).includes(q)).slice(0, 10).map(person))
   })
   app.post('/api/social/add', ...named, (req, res) => {
     const nick = String(req.body.nick ?? '').trim().toLowerCase(), id = Object.keys(db.users).find(k => db.users[k].nick.toLowerCase() === nick)
@@ -154,4 +164,10 @@ export async function registerSocial(app, auth) {
       notes: db.notes.filter(n => n.project === id && team(n.by)).map(n => ({ ...n, nick: name(n.by) })),
     })
   })
+  // Used by registration
+  return {
+    nickValid, nickTaken,
+    reserve: n => { pending.add(skeleton(n)); return () => pending.delete(skeleton(n)) },
+    setNick: (uid, nick) => { db.users[uid] = { nick, about: '' }; save() },
+  }
 }

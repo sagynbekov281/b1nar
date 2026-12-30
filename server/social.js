@@ -31,7 +31,7 @@ export async function registerSocial(app, auth) {
   const online = new Map()
   const push = (uids, event) => uids.forEach(u => online.get(u)?.forEach(res => res.write(`data: ${JSON.stringify(event)}\n\n`)))
   const name = uid => db.users[uid]?.nick ?? '?'
-  const person = uid => ({ id: uid, nick: name(uid), about: db.users[uid]?.about ?? '', online: online.has(uid) })
+  const person = uid => ({ id: uid, nick: name(uid), about: db.users[uid]?.about ?? '', online: online.has(uid), busy: !!db.users[uid]?.busy })
   const areFriends = (a, b) => db.friends.some(f => f.includes(a) && f.includes(b))
   const member = [auth, (req, res, next) => (req.guest ? res.status(403).json({ error: 'Войдите в аккаунт в разделе «Аккаунт»' }) : next())]
   const named = [...member, (req, res, next) => (db.users[req.uid] ? next() : res.status(409).json({ error: 'Сначала выберите никнейм' }))]
@@ -56,13 +56,14 @@ export async function registerSocial(app, auth) {
     const nick = String(req.body.nick ?? '').trim(), about = String(req.body.about ?? '').slice(0, 200)
     if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(nick)) return res.status(400).json({ error: 'Никнейм: 3–24 буквы, цифры, _ . -' })
     if (db.users[req.uid]?.nick !== nick && nickTaken(nick, req.uid)) return res.status(409).json({ error: 'Такой или похожий никнейм уже занят' })
-    db.users[req.uid] = { nick, about }; save(); res.json(person(req.uid))
+    db.users[req.uid] = { ...db.users[req.uid], nick, about }; save(); res.json(person(req.uid))
   })
   app.get('/api/social/search', ...named, (req, res) => {
     const q = skeleton(String(req.query.q ?? '').trim().slice(0, 24))
     if (q.length < 2) return res.json([])
     res.json(Object.keys(db.users).filter(id => id !== req.uid && skeleton(db.users[id].nick).includes(q)).slice(0, 10).map(person))
   })
+  app.post('/api/social/status', ...named, (req, res) => { db.users[req.uid].busy = !!req.body.busy; save(); res.json({ ok: true }) })
   app.post('/api/social/add', ...named, (req, res) => {
     const nick = String(req.body.nick ?? '').trim().toLowerCase(), id = Object.keys(db.users).find(k => db.users[k].nick.toLowerCase() === nick)
     if (!id || id === req.uid) return res.status(404).json({ error: 'Пользователь не найден' })

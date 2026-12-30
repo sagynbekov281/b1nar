@@ -1,3 +1,4 @@
+import { registerReset } from './reset.js'
 import { registerSocial } from './social.js'
 import 'express-async-errors'
 import express from 'express'
@@ -8,6 +9,7 @@ import jwt from 'jsonwebtoken'
 import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
 import { scryptSync, randomBytes, timingSafeEqual, randomUUID } from 'crypto'
+import { registerReset } from './reset.js'
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) throw new Error('JWT_SECRET is required in production')
 const SECRET = process.env.JWT_SECRET || 'dev-secret-change-me'
@@ -142,6 +144,7 @@ app.post('/api/guest', (_req, res) => {
 app.get('/api/profile', auth, (req, res) => res.json({ guest: req.guest, email: req.guest ? null : req.email }))
 
 const social = await registerSocial(app, auth)
+registerReset(app, store)
 
 app.post('/api/register', async (req, res) => {
   const { email, password } = req.body ?? {}

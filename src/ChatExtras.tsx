@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import { chatApi } from './chatApi'
+import { previewSite } from './engine/preview'
+import { ProjectSchema } from './engine/config'
 
 type Found = { id: string; nick: string; at: number; text: string }
-type Message = { id: string; nick: string; text: string; pinned?: boolean; reply?: { nick: string; text: string }; reactions?: Record<string, string[]>; seen?: number; poll?: { options: string[]; votes: Record<string, number> } }
+type Message = { id: string; nick: string; text: string; pinned?: boolean; reply?: { nick: string; text: string }; reactions?: Record<string, string[]>; seen?: number; file?: { name: string; data: string }; poll?: { options: string[]; votes: Record<string, number> } }
 const fail = (e: unknown) => window.alert((e as Error).message)
 
 // Under each message: the quote and the actions
 export function MessageActions({ chatId, group, message, onReply }: { chatId: string; group: boolean; message: Message; onReply: () => void }) {
+  const [chats, setChats] = useState<{ id: string; name: string }[] | null>(null), [site, setSite] = useState('')
+  const forward = (to: string) => chatApi(`/chats/${to}`, { text: `↪ Переслано от ${message.nick}:\n${message.text}`, file: message.file }).then(() => setChats(null)).catch(fail)
+  const show = async () => { try { setSite(previewSite(ProjectSchema.parse(JSON.parse(await (await fetch(message.file!.data)).text())))) } catch { window.alert('Не удалось открыть проект') } }
   const toTask = () => chatApi(`/chats/${chatId}/board`, { title: (message.text || 'Файл из чата').slice(0, 300) }).then(() => window.alert('Задача добавлена в «Сделать»')).catch(fail)
   return <>
+    {message.file?.name.endsWith('.vwb.json') && message.file.data.startsWith('data:') && <button className="block text-left border border-violet-500/40 rounded-xl px-4 py-3 my-1 bg-violet-600/10" onClick={() => void show()}><b className="block text-sm">🖼 {message.file.name.replace('.vwb.json', '')}</b><span className="text-xs text-zinc-400">Нажмите, чтобы посмотреть макет</span></button>}
+    {site && <div className="bg-zinc-950 flex flex-col" style={{ position: 'fixed', inset: 0, zIndex: 80 }}><button className="btn self-center m-2" onClick={() => setSite('')}>Закрыть макет</button><iframe title="Макет" sandbox="allow-scripts" srcDoc={site} className="flex-1 w-full bg-white" /></div>}
+    {chats && <div className="platform-dialog-backdrop" onClick={() => setChats(null)}><div className="platform-dialog grid gap-2 text-sm text-zinc-100" style={{ maxHeight: '80vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}><b>Куда переслать?</b>{chats.map(c => <button key={c.id} className="btn text-left" onClick={() => void forward(c.id)}>{c.name}</button>)}{!chats.length && <p className="text-zinc-500">Других чатов нет.</p>}</div></div>}
     {message.reply && <div className="border-l-2 border-violet-500 pl-2 my-1 text-xs text-zinc-400 truncate"><b>{message.reply.nick}</b> {message.reply.text}</div>}
     {message.poll && <div className="grid gap-1 my-1 max-w-sm">{message.poll.options.map((option, i) => {
       const votes = Object.values(message.poll!.votes), count = votes.filter(v => v === i).length
@@ -21,6 +29,7 @@ export function MessageActions({ chatId, group, message, onReply }: { chatId: st
       <button className="hover:text-violet-300" onClick={onReply}>Ответить</button>
       <button className="hover:text-violet-300" onClick={() => chatApi(`/chats/${chatId}/pin/${message.id}`, {}).catch(fail)}>{message.pinned ? 'Открепить' : 'Закрепить'}</button>
       {group && <button className="hover:text-violet-300" onClick={() => void toTask()}>В задачи</button>}
+      <button className="hover:text-violet-300" onClick={() => void chatApi<{ chats: { id: string; name: string }[] }>('/me').then(d => setChats(d.chats.filter(c => c.id !== chatId))).catch(fail)}>Переслать</button>
     </div>
   </>
 }
