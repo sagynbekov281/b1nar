@@ -84,7 +84,7 @@ function fileStore() {
 async function openStore() {
   if (process.env.STORAGE !== 'file') {
     try { return await mongoStore(process.env.MONGO_URL || 'mongodb://127.0.0.1:27017/vwb') }
-    catch { console.warn('MongoDB is not reachable: using local file storage instead. Start MongoDB (docker compose up -d) to use it.') }
+    catch (e) {console.warn('Причина:', e.message); console.warn('MongoDB is not reachable: using local file storage instead. Start MongoDB (docker compose up -d) to use it.') }
   }
   return fileStore()
 }

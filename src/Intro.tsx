@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 
-const SPEED = 0.7 // меньше число, медленнее анимация
-const SIZE = 'min(460px, 70vw)' // размер анимации по центру
+const SPEED = 0.7
+const SIZE = 'min(460px, 70vw)'
+// The edges of the video fade out, so its background never shows as a rectangle
+const FADE = 'radial-gradient(ellipse farthest-side at center, #000 62%, transparent 98%)'
 
 export default function Intro() {
   const [show, setShow] = useState(() => sessionStorage.getItem('binar-intro') !== 'done')
@@ -24,7 +26,7 @@ export default function Intro() {
         onLoadedMetadata={e => { e.currentTarget.playbackRate = SPEED }}
         onEnded={() => window.setTimeout(finish, 700)}
         onError={finish}
-        style={{ width: SIZE, aspectRatio: '16 / 9' }}
+        style={{ width: SIZE, aspectRatio: '16 / 9', maskImage: FADE, WebkitMaskImage: FADE }}
       />
     </div>
   )
