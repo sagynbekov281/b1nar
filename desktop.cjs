@@ -2,7 +2,7 @@
 const { app, BrowserWindow, shell } = require('electron')
 
 // Put the address of your server here, without a slash at the end
-const SERVER_URL = 'https://ВАШ-АДРЕС.onrender.com'
+const SERVER_URL = 'https://b1nar.onrender.com/'
 
 const offline = `<!doctype html><meta charset="utf-8">
 <body style="margin:0;height:100vh;display:grid;place-items:center;text-align:center;background:#0d0a19;color:#f4f2fa;font-family:system-ui">
