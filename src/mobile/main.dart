@@ -141,6 +141,10 @@ class _CatalogState extends State<Catalog> {
           ),
           const SizedBox(height: 8),
         ];
+      case 'about':
+        return [const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('О нас'), subtitle: Text(aboutText))), const SizedBox(height: 8)];
+      case 'hours':
+        return [const Card(child: ListTile(leading: Icon(Icons.schedule), title: Text('Часы работы'), subtitle: Text(hoursText))), const SizedBox(height: 8)];
       default:
         return [];
     }

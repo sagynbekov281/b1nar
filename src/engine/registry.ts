@@ -165,6 +165,11 @@ export const components: Record<string, ComponentDef> = {
     defaults: { title: 'Мы на связи', items: 'WhatsApp|https://wa.me/996700000000\nInstagram|https://instagram.com/\nTelegram|https://t.me/' },
     fields: [{ k: 'title', l: 'Заголовок' }, { k: 'items', l: 'Название|ссылка, по одной в строке', t: 'long' }],
     markup: p => `<section class="${WN} text-center"><h1 class="text-3xl font-semibold mb-6">${e(p.title)}</h1><div class="grid gap-3 max-w-sm mx-auto">${p.items.split('\n').map(l => l.split('|')).filter(([n, u]) => n?.trim() && /^(https?:|tel:|mailto:)/.test(u?.trim() ?? '')).map(([n, u]) => `<a class="${BTN}" href="${e(u.trim())}" target="_blank" rel="noopener noreferrer">${e(n.trim())}</a>`).join('')}</div></section>` },
+  columns: { label: 'Колонки', group: 'Макет и свой код', hint: '2, 3 или 4 колонки с фото и текстом',
+    defaults: { count: '3', items: 'Первая|Текст первой колонки\nВторая|Текст второй колонки\nТретья|Текст третьей колонки' },
+    fields: [{ k: 'count', l: 'Колонок', t: 'select', opts: [['2', '2'], ['3', '3'], ['4', '4']] }, { k: 'items', l: 'Заголовок|текст|ссылка на фото, по одной колонке в строке', t: 'long' }],
+    markup: p => { const cols = ({ '2': 'sm:grid-cols-2', '4': 'sm:grid-cols-2 lg:grid-cols-4' } as Record<string, string>)[p.count] ?? 'sm:grid-cols-3'
+      return `<section class="${WN}"><div class="grid gap-6 ${cols}">${p.items.split('\n').filter(l => l.trim()).map(l => { const [title = '', body = '', photo = ''] = l.split('|'); return `<div>${/^https?:/.test(photo.trim()) ? `<img src="${e(photo.trim())}" alt="" loading="lazy" class="${RB} w-full aspect-video object-cover mb-3" />` : ''}<h3 class="text-xl font-semibold mb-2">${e(title)}</h3><p class="opacity-70">${e(body)}</p></div>` }).join('')}</div></section>` } },
   contact: { label: 'Форма связи', group: 'Медиа и формы', hint: 'Form with contact details. Connect it in Site settings > Forms',
     defaults: { heading: 'Get in touch', subtitle: 'We usually reply within one business day.', button: 'Send message', email: 'hello@example.com', phone: '+1 555 010 200', address: '12 Main Street' },
     fields: [{ k: 'heading', l: 'Заголовок' }, { k: 'subtitle', l: 'Подзаголовок' }, { k: 'email', l: 'Email' }, { k: 'phone', l: 'Телефон' }, { k: 'address', l: 'Адрес' }, { k: 'button', l: 'Текст кнопки' }],

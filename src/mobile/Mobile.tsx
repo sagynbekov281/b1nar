@@ -62,6 +62,8 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Все')
   const [url, setUrl] = useState(''), [key, setKey] = useState('')
+  const [texts, setTexts] = useState<{ about: string; hours: string }>(() => { try { return { about: '', hours: '', ...JSON.parse(localStorage.getItem('binar-mobile-texts') || '{}') } } catch { return { about: '', hours: '' } } })
+  const setText = (next: Partial<{ about: string; hours: string }>) => setTexts(old => { const value = { ...old, ...next }; localStorage.setItem('binar-mobile-texts', JSON.stringify(value)); return value })
   const [stage, setStage] = useState<'wizard' | 'editor'>('wizard')
   const [step, setStep] = useState(0)
   const [restored, setRestored] = useState(false)
@@ -150,6 +152,10 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
         return <div className="flutter-preview-categories">{['Все', ...new Set(app.items.map(item => item[2]))].map(value => <button type="button" key={value} className={category === value ? 'flutter-preview-category-active' : ''} onClick={() => setCategory(value)}>{value}</button>)}</div>
       case 'catalog':
         return <SortableContext items={visibleItems.map(({ index }) => `product:${index}`)} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}><div className={`flutter-preview-products ${grid ? 'flutter-preview-products-grid' : ''}`}>{visibleItems.map(({ item: [itemName, price, itemCategory], index }) => <SortableProduct key={`${app.id}-${index}`} id={`product:${index}`} name={itemName} price={price} category={itemCategory} image={itemImage(app, index)} accent={t.accent} onAdd={() => addToCart([itemName, price, itemCategory])} />)}</div>{visibleItems.length === 0 && <p className="flutter-device-empty">Ничего не найдено</p>}</SortableContext>
+      case 'about':
+        return <div className="flutter-preview-promo" style={{ borderColor: t.accent + '55' }}><b>О нас</b><span>{texts.about || 'Расскажите о себе'}</span></div>
+      case 'hours':
+        return <div className="flutter-preview-promo" style={{ borderColor: t.accent + '55' }}><b>Часы работы</b><span>{texts.hours || 'Ежедневно 09:00–20:00'}</span></div>
       case 'promo':
         return <div className="flutter-preview-promo" style={{ borderColor: t.accent + '66' }}><small>СПЕЦИАЛЬНО ДЛЯ ВАС</small><b>Выгодное предложение</b><span>Сделайте первый заказ сегодня</span></div>
       case 'contacts':
@@ -200,7 +206,7 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
   }
   const download = async () => {
     const zip = new JSZip()
-    for (const [path, text] of Object.entries(flutterFiles(app, { name: title, accent: t.accent, bg: t.bg, grid, blocks, phone: phone.trim(), email: email.trim(), address: address.trim(), url: url.trim(), key: key.trim() }))) zip.file(path, text)
+    for (const [path, text] of Object.entries(flutterFiles(app, { name: title, accent: t.accent, bg: t.bg, grid, blocks, phone: phone.trim(), email: email.trim(), address: address.trim(), url: url.trim(), key: key.trim(), about: texts.about.trim(), hours: texts.hours.trim() }))) zip.file(path, text)
     const href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }))
     const link = document.createElement('a'); link.href = href; link.download = `${app.id}-flutter.zip`; link.click()
     setTimeout(() => URL.revokeObjectURL(href), 1000)
@@ -289,6 +295,10 @@ export default function Mobile({ onClose, initialName }: { onClose: () => void; 
         </aside>
         <main className="editor-canvas overflow-auto p-4 grid place-items-center">{phoneArea}</main>
         <aside className="editor-panel panel border-l p-3 overflow-auto grid content-start gap-4 text-sm">
+          {previewScreen === 'home' && <div className="grid gap-2">
+            <label className="grid gap-1">О нас<textarea className="input h-20" value={texts.about} onChange={e => setText({ about: e.target.value })} placeholder="Для блока «О нас»" /></label>
+            <label className="grid gap-1">Часы работы<input className="input" value={texts.hours} onChange={e => setText({ hours: e.target.value })} placeholder="Пн–Сб 09:00–19:00" /></label>
+          </div>}
           {previewScreen === 'contacts' && contacts}
           {(previewScreen === 'home' || previewScreen === 'catalog') && <div className="grid gap-2"><h2 className="text-xs text-zinc-500">Товары</h2>
             {app.items.map(([itemName, price, itemCategory], index) => <div key={`${app.id}-${index}`} className="border border-zinc-800 rounded-lg p-2 grid grid-cols-[1fr_80px] gap-1">

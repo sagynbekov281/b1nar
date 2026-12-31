@@ -1,3 +1,4 @@
+import { structureFlutter } from './structure'
 import mainDart from './main.dart?raw'
 
 export type MobileApp = { id: string; group: string; name: string; action: string; cart: string; note: string; items: [string, number, string][] }
@@ -11,6 +12,8 @@ export const mobileBlockOptions = [
   { id: 'catalog', name: 'Каталог' },
   { id: 'promo', name: 'Предложение' },
   { id: 'contacts', name: 'Контакты' },
+  { id: 'about', name: 'О нас' },
+  { id: 'hours', name: 'Часы работы' },
 ] as const
 export type MobileBlockType = typeof mobileBlockOptions[number]['id']
 export type MobileBlock = { id: MobileBlockType; type: MobileBlockType }
@@ -51,7 +54,7 @@ export const mobileApps = [
   a('tours', 'Путешествия', 'Туры', 'Выбрать тур', 'Бронь', 'Дата и число человек', 'Иссык-Куль|25000|Озёра;Сон-Куль|18000|Озёра;Ала-Арча|2500|Горы;Арсланбоб|11000|Природа'),
 ]
 
-export type Look = { name: string; accent: string; bg: string; grid: boolean; blocks: MobileBlock[]; phone: string; email: string; address: string; url: string; key: string }
+export type Look = { name: string; accent: string; bg: string; grid: boolean; blocks: MobileBlock[]; about?: string; hours?: string; phone: string; email: string; address: string; url: string; key: string }
 const image = (app: MobileApp, i: number) => `https://picsum.photos/seed/${app.id}${i}/600/400`
 export const itemImage = image
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`
@@ -108,7 +111,8 @@ create policy "admin uploads photos" on storage.objects for insert with check (b
 -- update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@mail.com');
 `
 
-export function flutterFiles(app: MobileApp, look: Look): Record<string, string> {
+export const flutterFiles = (...args: Parameters<typeof rawFlutterFiles>) => structureFlutter(rawFlutterFiles(...args))
+function rawFlutterFiles(app: MobileApp, look: Look): Record<string, string> {
   const color = (c: string) => '0xFF' + c.slice(1)
   return {
     'lib/main.dart': mainDart,
@@ -125,6 +129,8 @@ const contactEmail = ${d(look.email)};
 const contactAddress = ${d(look.address || app.note)};
 const actionTitle = ${d(app.action)};
 const cartTitle = ${d(app.cart)};
+const aboutText = ${d(look.about || 'Расскажите о себе')};
+const hoursText = ${d(look.hours || 'Ежедневно 09:00–20:00')};
 const noteLabel = ${d(app.note)};
 `,
     'pubspec.yaml': `name: my_app

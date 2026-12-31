@@ -1,3 +1,4 @@
+import PageTemplates from './PageTemplates'
 import ReviewLink from './ReviewLink'
 import BackgroundPicker from './BackgroundPicker'
 import MyTools from './MyTools'
@@ -314,7 +315,7 @@ export default function EditorPage({ initial, rev: initialRev, role, onExit }: {
       <div className="editor-columns grid min-h-0">
         <aside className="editor-panel panel border-r p-3 overflow-auto grid content-start gap-4">
           <div className="grid grid-cols-3 gap-1">{([['pages', 'Страницы'], ['blocks', 'Добавить'], ['layers', 'Структура']] as const).map(([k, l]) => <button key={k} className={`${ltab === k ? 'btn-primary' : 'btn'} !px-1 !text-xs`} onClick={() => setLtab(k)}>{l}</button>)}</div>
-          <div hidden={ltab !== 'pages'}><div className="flex items-center justify-between mb-2"><h2 className="text-xs text-zinc-500">Страницы</h2><button className="text-xs text-violet-300" onClick={addPage}>+ Добавить</button></div>
+          <div hidden={ltab !== 'pages'}><PageTemplates p={p} page={page} commit={commit} onDone={id => { setPageId(id); setSel(undefined) }} /><div className="flex items-center justify-between mb-2"><h2 className="text-xs text-zinc-500">Страницы</h2><button className="text-xs text-violet-300" onClick={addPage}>+ Добавить</button></div>
             <div className="grid gap-1">{p.pages.map(g => <button key={g.id} className={`text-left text-sm px-2 py-1.5 rounded-md truncate ${g.id === page.id ? 'bg-violet-600/30' : 'bg-zinc-900'}`} onClick={() => { setPageId(g.id); setSel(undefined) }}>{g.name} <span className="text-zinc-500">{g.path}</span></button>)}</div></div>
           <div hidden={ltab !== 'blocks'}><h2 className="text-xs text-zinc-500 mb-1">Блоки</h2><input className="input mb-2" placeholder="Поиск…" value={filter} onChange={e => setFilter(e.target.value)} /><p className="text-[11px] text-zinc-600 mb-2">Перетащите на страницу или нажмите, чтобы добавить после выбранного блока.</p>
             {GROUPS.map(gr => { const list = Object.entries(components).filter(([, c]) => c.group === gr && (c.label + c.hint).toLowerCase().includes(filter.toLowerCase())); return list.length ? <div key={gr} className="mb-2"><div className="text-[11px] text-zinc-600 mb-1">{gr}</div><div className="grid grid-cols-2 gap-1">{list.map(([t, c]) => <button key={t} title={c.hint} className="btn text-left touch-none cursor-grab" onPointerDown={palDown(t)} onPointerMove={palMove} onPointerUp={palUp}>{c.label}</button>)}</div></div> : null })}</div>

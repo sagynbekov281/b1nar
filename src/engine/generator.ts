@@ -1,3 +1,4 @@
+import { restructure } from './structure'
 import { motionProps as ANIM } from './anim'
 import JSZip from 'jszip'
 import { components, e, slug, fonts, num, sec, hex, resolveShared, items, money } from './registry'
@@ -575,7 +576,7 @@ export async function zipProject(p: Project) {
   const z = new JSZip()
   for (const [path, content] of Object.entries(generateFiles(p))) z.file(path, content)
   for (const [path, b64] of assetEntries(p)) z.file(path, b64, { base64: true })
-  return z.generateAsync({ type: 'blob' })
+  return restructure(z, uniquePages(p)).then(o => o.generateAsync({ type: 'blob' }))
 }
 const save = (blob: Blob, name: string) => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url) }
 export const downloadZip = async (p: Project) => save(await zipProject(p), `${slug(p.name)}.zip`)
